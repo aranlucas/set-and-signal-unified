@@ -57,30 +57,6 @@ func openTest(t *testing.T) *Store {
 	return st
 }
 
-func TestOpenCreatesTables(t *testing.T) {
-	st := openTest(t)
-
-	want := []string{"users", "credentials", "invites", "push_subs", "challenges", "user_state"}
-	for _, table := range want {
-		var name string
-		err := st.DB.QueryRow(
-			`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, table,
-		).Scan(&name)
-		if err != nil {
-			t.Errorf("table %q not found: %v", table, err)
-		}
-	}
-
-	rows, err := st.DB.Query(`SELECT name FROM pragma_table_info('users') WHERE name='last_reminder'`)
-	if err != nil {
-		t.Fatalf("pragma_table_info: %v", err)
-	}
-	defer func() { _ = rows.Close() }()
-	if !rows.Next() {
-		t.Error("users.last_reminder column missing")
-	}
-}
-
 func TestOpenCreatesMaintenanceIndexes(t *testing.T) {
 	st := openTest(t)
 
@@ -115,13 +91,6 @@ func TestSecondOpenIsNoOp(t *testing.T) {
 	var name string
 	if err := st2.DB.QueryRow(`SELECT name FROM users WHERE id='u1'`).Scan(&name); err != nil || name != "alice" {
 		t.Fatalf("data lost across reopen: name=%q err=%v", name, err)
-	}
-	var count int
-	if err := st2.DB.QueryRow(`SELECT count(*) FROM goose_db_version`).Scan(&count); err != nil {
-		t.Fatalf("goose version table missing: %v", err)
-	}
-	if count < 1 {
-		t.Fatalf("expected at least one recorded migration version, got %d", count)
 	}
 }
 

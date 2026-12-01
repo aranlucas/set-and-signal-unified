@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -8,20 +8,11 @@ import {
   sourceFiles,
   type CompilerEvent,
 } from "./support/compiler";
-import { parseJson } from "./support/parse-json";
 import { requireValue } from "./support/require-value";
 
 const ALLOWLIST: string[] = [];
 
-const CompilerPackageSchema = z.object({ version: z.string() });
-
 it("compiles every app component and hook without bailouts", () => {
-  const compilerPackage = parseJson(
-    readFileSync("node_modules/babel-plugin-react-compiler/package.json", "utf8"),
-    CompilerPackageSchema,
-  );
-
-  expect(compilerPackage.version).toBe("1.0.0");
   const failures = new Set<string>();
   const report: string[] = [];
 

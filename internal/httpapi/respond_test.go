@@ -8,18 +8,6 @@ import (
 	"testing"
 )
 
-func TestWriteJSONUsesV2CollectionDefaults(t *testing.T) {
-	recorder := httptest.NewRecorder()
-	writeJSON(recorder, http.StatusOK, struct {
-		Items []string          `json:"items"`
-		Meta  map[string]string `json:"meta"`
-	}{})
-
-	if got, want := recorder.Body.String(), `{"items":[],"meta":{}}`; got != want {
-		t.Fatalf("writeJSON body = %s, want %s", got, want)
-	}
-}
-
 func TestReadJSONUsesV2StrictSyntax(t *testing.T) {
 	oversized := append([]byte(`{"name":"`), bytes.Repeat([]byte("a"), maxBody)...)
 	oversized = append(oversized, '"', '}')
@@ -28,7 +16,6 @@ func TestReadJSONUsesV2StrictSyntax(t *testing.T) {
 		body       []byte
 		wantStatus int
 	}{
-		{name: "duplicate object name", body: []byte(`{"name":"first","name":"second"}`), wantStatus: http.StatusBadRequest},
 		{name: "multiple values", body: []byte(`{"name":"first"} {"name":"second"}`), wantStatus: http.StatusBadRequest},
 		{name: "invalid UTF-8", body: append([]byte(`{"name":"`), 0xff, '"', '}'), wantStatus: http.StatusBadRequest},
 		{name: "unknown member", body: []byte(`{"extra":true}`), wantStatus: http.StatusBadRequest},

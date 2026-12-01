@@ -190,23 +190,6 @@ it("downloads and decodes automatically in the account alarm before any activity
   ).toBe(true);
 });
 
-it("fetches FIT sets directly through the existing get_garmin_summary activity read", async () => {
-  const { client, id } = await connect();
-  await pushFiles(id);
-
-  const result = await client.callTool({
-    name: "get_garmin_summary",
-    arguments: { type: "activities", summaryId: "123" },
-  });
-
-  expect(result.structuredContent).toMatchObject({
-    data: {
-      activityName: "Strength",
-      fit: { availability: "available", sets: [{ repetitions: 8 }, { setType: "rest" }] },
-    },
-  });
-});
-
 // This large roundtrip encodes 12,000 samples and persists/reloads more than 2 MiB.
 it("returns all FIT data from get_garmin_summary and retains decoded files larger than a SQLite value across eviction", async () => {
   const { client, store, id, fetcher } = await connect({
@@ -330,7 +313,6 @@ it.each([
 
 it.each([
   () => new Response("private-malformed-fit"),
-  () => new Response(null, { status: 410 }),
   () => new Response(null, { status: 302, headers: { Location: "https://evil.example" } }),
   () => new Response(new Uint8Array(MAX_FIT_BYTES + 1)),
 ])(

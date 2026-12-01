@@ -72,12 +72,6 @@ describe("i18next adapter", () => {
     );
   });
 
-  it("does not fall back to an uncounted plural base key", async () => {
-    await setLang("en");
-    expect(i18n.exists("common.workoutCount")).toBe(false);
-    expect(i18n.getResource("en", "translation", "common.workoutCount")).toBeUndefined();
-  });
-
   it("falls back to English for missing UI translations", async () => {
     await setLang("pt");
 

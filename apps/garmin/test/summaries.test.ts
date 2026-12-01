@@ -5,7 +5,7 @@ import { createServer } from "../src/mcp";
 import { userStore } from "../src/push/store";
 import { requestUrl } from "./support";
 import { receivePush } from "../src/push/handler";
-import { summaryType, isActivityType } from "../src/push/schemas";
+import { summaryType } from "../src/push/schemas";
 
 async function connect(garminId: string, permissions: string[]) {
   const fetcher = vi.fn<typeof fetch>().mockImplementation((input) => {
@@ -33,13 +33,41 @@ it("gathers every day category with health measurements and lightweight activity
   const { client, store, fetcher } = await connect(id, ["HEALTH_EXPORT", "ACTIVITY_EXPORT"]);
   const date = "2026-10-23";
 
+  // Garmin's documented push categories are independent of the application schema.
+  const health = [
+    "dailies",
+    "epochs",
+    "sleeps",
+    "bodyComps",
+    "stressDetails",
+    "userMetrics",
+    "pulseox",
+    "allDayRespiration",
+    "healthSnapshot",
+    "hrv",
+    "bloodPressures",
+    "skinTemp",
+    "nutrition",
+    "hydration",
+    "breathingVariations",
+  ];
+
+  const activities = [
+    "activities",
+    "activityDetails",
+    "manuallyUpdatedActivities",
+    "moveIQActivities",
+  ];
+
+  const categories = [...health, ...activities];
+
   const delivered = await receivePush(
     new Request("https://delivery.example/push", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
         Object.fromEntries(
-          summaryType.options.map((type) => [
+          categories.map((type) => [
             type,
             [
               {
@@ -85,7 +113,7 @@ it("gathers every day category with health measurements and lightweight activity
 
   expect(day.isError).not.toBe(true);
 
-  for (const type of summaryType.options) {
+  for (const type of categories) {
     const reference = { summaryId: `${type}-1` };
 
     expect(day.structuredContent).toMatchObject({
@@ -96,7 +124,7 @@ it("gathers every day category with health measurements and lightweight activity
           [type]: {
             availability: "available",
             records: [
-              isActivityType(type)
+              activities.includes(type)
                 ? { ...reference, activityId: "123" }
                 : {
                     ...reference,

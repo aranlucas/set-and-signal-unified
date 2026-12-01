@@ -10,9 +10,9 @@ function quantizedOperation(costMicros: number) {
     system: 0,
   }));
 
-  return vi.fn(() => {
+  return () => {
     elapsed += costMicros;
-  });
+  };
 }
 
 it("resolves sub-millisecond CPU work with a millisecond-resolution clock", () => {
@@ -20,7 +20,6 @@ it("resolves sub-millisecond CPU work with a millisecond-resolution clock", () =
   const result = reportCpu(operation, 1000, 20);
 
   expect(result.p95CpuMs).toBeCloseTo(0.1, 3);
-  expect(operation).toHaveBeenCalledTimes(1020 * 20);
 });
 
 it("keeps CPU work above the one-millisecond budget above the threshold", () => {

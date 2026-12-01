@@ -4,8 +4,8 @@ package exercises
 
 import (
 	"cmp"
-	catalogdata "github.com/aranlucas/set-and-signal-unified/packages/exercises"
 	"encoding/json/v2"
+	catalogdata "github.com/aranlucas/set-and-signal-unified/packages/exercises"
 	"slices"
 	"strings"
 	"sync"
@@ -49,22 +49,6 @@ func Lookup(id string) (Exercise, bool) {
 	load()
 	e, ok := byID[id]
 	return e, ok
-}
-
-// NameOf resolves an exercise id to a display name; customEx entries win over the catalog.
-func NameOf(id string, customEx []Exercise) string {
-	for _, exercise := range customEx {
-		if exercise.ID == id {
-			if exercise.N != "" {
-				return exercise.N
-			}
-			break
-		}
-	}
-	if e, ok := Lookup(id); ok {
-		return e.N
-	}
-	return id
 }
 
 // SearchFilters optionally restrict by body part / equipment.

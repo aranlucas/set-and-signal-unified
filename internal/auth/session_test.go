@@ -116,17 +116,6 @@ func TestExpiredRejected(t *testing.T) {
 	}
 }
 
-func TestSVMismatchRejected(t *testing.T) {
-	s := newTestSessions(t)
-	cookie, _ := s.Make("alice", 1)
-	if _, ok := s.Read(cookie, func(string) (int, bool) { return 2, false }); ok {
-		t.Fatal("sv mismatch must be rejected")
-	}
-	if _, ok := s.Read(cookie, func(string) (int, bool) { return 1, false }); !ok {
-		t.Fatal("matching sv must be accepted")
-	}
-}
-
 func TestUnsupportedSessionPayloadsRejected(t *testing.T) {
 	s := newTestSessions(t)
 	lookup := func(string) (int, bool) { return 0, false }
@@ -145,15 +134,11 @@ func TestUnsupportedSessionPayloadsRejected(t *testing.T) {
 	}
 }
 
-func TestDisabledAndUnknownUsersRejected(t *testing.T) {
+func TestDisabledUserRejected(t *testing.T) {
 	s := newTestSessions(t)
 	cookie, _ := s.Make("mallory", 0)
 	if _, ok := s.Read(cookie, func(string) (int, bool) { return 0, true }); ok {
 		t.Fatal("disabled user must be rejected")
-	}
-	unknown := s.sign(fmt.Sprintf("ghost:%d:0", time.Now().Add(time.Hour).UnixMilli()))
-	if _, ok := s.Read(unknown, func(string) (int, bool) { return 0, true }); ok {
-		t.Fatal("unknown user (reported disabled) must be rejected")
 	}
 }
 

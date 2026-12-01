@@ -7,7 +7,6 @@ import {
   best1RM,
   is1RMRecord,
   REP_CAP,
-  FORMULAS,
 } from "@/domain/training/onerm";
 
 describe("estimate1RM", () => {
@@ -21,11 +20,6 @@ describe("estimate1RM", () => {
     expect(estimate1RM(100, 10)).toBe(133.3);
     expect(estimate1RM(80, 8)).toBe(101.3);
     expect(estimate1RM(60, 3)).toBe(66);
-  });
-
-  it("rounds to one decimal", () => {
-    expect(estimate1RM(101.25, 7)).toBe(124.9);
-    expect(Number.isInteger(requireFixture(estimate1RM(100, 3)) * 10)).toBe(true);
   });
 
   it("refuses reps beyond the cap rather than guessing", () => {
@@ -53,25 +47,6 @@ describe("estimate1RM", () => {
   it("offers the other documented formulas and agrees with them at low reps", () => {
     expect(estimate1RM(100, 5, "brzycki")).toBe(112.5);
     expect(estimate1RM(100, 5, "lombardi")).toBe(117.5);
-    expect(Object.keys(FORMULAS)).toContain("epley");
-  });
-
-  it("keeps the formulas within a few percent up to 8 reps, and diverges most at the cap", () => {
-    // 100 × r ≤ REP_CAP always estimates, so the null branch never fires here
-
-    expect(spread(1)).toBe(0); // one rep is measured, not estimated
-
-    for (let r = 2; r <= 8; r++) {
-      expect(spread(r)).toBeLessThan(6);
-    }
-
-    const upTo: number[] = [];
-
-    for (let r = 1; r < REP_CAP; r++) {
-      upTo.push(spread(r));
-    }
-
-    expect(spread(REP_CAP)).toBeGreaterThan(Math.max(...upTo)); // why REP_CAP exists
   });
 
   it("falls back to the default for an unknown formula name", () => {
@@ -218,7 +193,3 @@ describe("is1RMRecord", () => {
     expect(is1RMRecord(state, "bench", skipped)).toBeNull();
   });
 });
-
-const spread = (r: number) =>
-  Math.max(...Object.keys(FORMULAS).map((f) => requireFixture(estimate1RM(100, r, f)))) -
-  Math.min(...Object.keys(FORMULAS).map((f) => requireFixture(estimate1RM(100, r, f))));

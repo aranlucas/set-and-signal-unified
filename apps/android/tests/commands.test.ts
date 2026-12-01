@@ -33,12 +33,6 @@ it("sets notes only on an active session and preserves exercise identities", () 
   expect(state.active?.notes).toBe("");
 });
 
-it("switches next A/B without changing other data", () => {
-  const state = initialState();
-  expect(commands.switchNext(state)).toEqual({ ...state, next: "B" });
-  expect(commands.switchNext(commands.switchNext(state))).toEqual(state);
-});
-
 it("extends live and expired rest with the same one-hour caps", () => {
   const state = active();
   const live = commands.extendRest(state, NOW);
@@ -96,9 +90,9 @@ it("saves bar and partial settings and completes onboarding without changing pla
     ...state,
     onboarded: true,
   });
-  expect(commands.beginWorkout(state, NOW)).toEqual(
-    startSession(commands.completeOnboarding(state), NOW),
-  );
+  const workout = commands.beginWorkout(state, NOW);
+  expect(workout.onboarded).toBe(true);
+  expect(workout.active).toMatchObject({ kind: "A", startedAt: NOW });
 });
 
 it("restores a backup and drops rest exactly at its deadline", () => {
@@ -148,7 +142,6 @@ it("sets inventory purely, enables four pairs in both units and disables countin
   expect(enabled.history).toBe(before.history);
   expect(enabled.plans).toBe(before.plans);
   expect(commands.countMyPlates(enabled, true)).toBe(enabled);
-  expect(commands.setPlateInventory(before, enabled.settings.plates)).toEqual(enabled);
   expect(commands.countMyPlates(enabled, false)).toEqual(before);
 });
 

@@ -65,10 +65,14 @@ describe("platesFor", () => {
 
   it("ignores duplicates and non-positive entries in the inventory", () => {
     const messy = { on: true, bar: 20, avail: [10, 10, 0, -5, 5] };
-    expect(platesFor(70, messy)?.perSide).toEqual([
-      { w: 10, count: 2 },
-      { w: 5, count: 1 },
-    ]);
+    expect(platesFor(71, messy)).toEqual({
+      perSide: [
+        { w: 10, count: 2 },
+        { w: 5, count: 1 },
+      ],
+      achieved: 70,
+      exact: false,
+    });
   });
 });
 

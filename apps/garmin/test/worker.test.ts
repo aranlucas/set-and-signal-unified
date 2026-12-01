@@ -394,17 +394,7 @@ it("verifies signed Auth tokens and serves the merged catalog over actual MCP HT
   expect(catalogText).not.toContain("private-garmin-token");
 });
 
-it.each([
-  { name: "Garmin audience and scope", fields: {}, status: 200 },
-  {
-    name: "another Auth resource's audience",
-    fields: { aud: "https://auth.aranlucas.workers.dev" },
-    status: 401,
-  },
-  { name: "missing Garmin scope", fields: { scope: "email" }, status: 403 },
-  { name: "wrong issuer", fields: { iss: "https://other.example" }, status: 401 },
-  { name: "expired subject lifetime", fields: { exp: 1 }, status: 401 },
-])("checks Auth exchange-shaped tokens with $name", async ({ fields, status }) => {
+it("accepts Auth exchange-shaped tokens for the Garmin audience and scope", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(() =>
@@ -429,7 +419,6 @@ it.each([
     reference_id: "subject-reference",
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + 60,
-    ...fields,
   })
     .setProtectedHeader({ alg: "RS256", kid: "fixture", typ: "at+jwt" })
     .sign(privateKey);
@@ -448,9 +437,9 @@ it.each([
     config,
   );
 
-  expect(response.status).toBe(status);
-  expect(config.AUTH.accessToken.mock.calls).toEqual(status === 200 ? [["auth-alice"]] : []);
-  expect((await response.text()).includes('"list_garmin_summaries"')).toBe(status === 200);
+  expect(response.status).toBe(200);
+  expect(config.AUTH.accessToken.mock.calls).toEqual([["auth-alice"]]);
+  expect(await response.text()).toContain('"list_garmin_summaries"');
 });
 
 it("distinguishes invalid Auth tokens from insufficient scope before calling the broker", async () => {

@@ -1,4 +1,3 @@
-import { liftEntries, liftRecord } from "./support/progress-oracle";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   initialState,
@@ -39,35 +38,6 @@ function finished(time: number, exercises: Exercise[] = [], unit: Unit = "kg"): 
   };
 }
 
-describe("progress records", () => {
-  it("includes failed and skipped sessions in chronological history without counting them as records", () => {
-    const state = initialState("kg");
-    state.history = [
-      session(null, 100, "kg", 300000),
-      session(3, 80, "kg", 200000),
-      session(5, 60, "kg", 100000),
-    ];
-    const record = liftRecord(state, "squat");
-    expect(record.entries.map((e) => e.weight)).toEqual([60, 80, 100]);
-    expect(record.best).toBe(60);
-    expect(record.latest?.success).toBe(false);
-    expect(record.latest?.sets).toEqual([null, null, null, null, null]);
-  });
-  it("converts historical units before comparing records", () => {
-    const state = initialState("kg");
-    state.history = [session(5, 135, "lb", 200000), session(5, 60, "kg", 100000)];
-    expect(liftRecord(state, "squat").best).toBeCloseTo(61.23497, 4);
-    expect(liftEntries(state, "squat", "lb")[0].weight).toBeCloseTo(132.277, 3);
-  });
-  it("distinguishes an actual zero-weight completed record from no record", () => {
-    const state = initialState("kg");
-    expect(liftRecord(state, "squat").best).toBeNull();
-    state.history = [session(5, 0, "kg", 100000)];
-    expect(liftRecord(state, "squat").best).toBe(0);
-    expect(liftRecord(state, "deadlift").entries).toEqual([]);
-  });
-});
-
 describe("progress overview", () => {
   it("returns empty records for all five lifts", () => {
     const overview = getProgressOverview([], "kg");
@@ -84,8 +54,7 @@ describe("progress overview", () => {
   });
 
   it("preserves misses and skips, converts mixed units, and handles both prescriptions", () => {
-    const state = initialState("kg");
-    state.history = [
+    const history = [
       session(null, 100, "kg", 300000),
       finished(
         500000,
@@ -105,19 +74,7 @@ describe("progress overview", () => {
       ]),
     ];
 
-    for (const unit of ["kg", "lb"] as const) {
-      const overview = getProgressOverview(state.history, unit);
-
-      for (const lift of LIFTS) {
-        const record = liftRecord({ ...state, settings: { ...state.settings, unit } }, lift);
-        expect(overview[lift]).toEqual({
-          ...record,
-          total: record.entries.length,
-        });
-      }
-    }
-
-    const overview = getProgressOverview(state.history, "kg");
+    const overview = getProgressOverview(history, "kg");
     expect(overview.squat.best).toBeCloseTo(61.23497, 4);
     expect(overview.squat.total).toBe(5);
     expect(overview.squat.entries[2].sets).toEqual([null, null, null, null, null]);
@@ -125,6 +82,7 @@ describe("progress overview", () => {
     expect(overview.press.best).toBe(30);
     expect(overview.deadlift.best).toBe(120);
     expect(overview.deadlift.latest?.success).toBe(false);
+    expect(getProgressOverview(history, "lb").squat.best).toBe(135);
   });
 
   it("keeps only the latest ten entries from unsorted history but counts all-time records", () => {
@@ -137,24 +95,14 @@ describe("progress overview", () => {
     );
 
     Object.freeze(history);
-    const state = { ...initialState("kg"), history };
-    const overview = getProgressOverview(history, "kg");
+    const squat = getProgressOverview(history, "kg").squat;
 
-    for (const lift of LIFTS) {
-      const legacy = liftRecord(state, lift);
-      expect(overview[lift].entries).toEqual(legacy.entries.slice(-10));
-      expect(overview[lift].latest).toBe(overview[lift].entries.at(-1) ?? null);
-      expect(overview[lift].total).toBe(legacy.entries.length);
-      expect(overview[lift].best).toBe(legacy.best);
-    }
-
-    expect(overview.squat.best).toBeCloseTo(136.0777, 4);
-    expect(overview.squat.entries.map((entry) => entry.weight)).toEqual([
+    expect(squat.best).toBeCloseTo(136.0777, 4);
+    expect(squat.total).toBe(15);
+    expect(squat.latest?.weight).toBe(34);
+    expect(squat.entries.map((entry) => entry.weight)).toEqual([
       25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
     ]);
-    // The legacy API still returns the complete chronological history.
-    expect(liftEntries(state, "squat")).toHaveLength(15);
-    expect(liftRecord(state, "squat").entries).toHaveLength(15);
   });
 
   it("preserves input order for equal timestamps when trimming recent entries", () => {

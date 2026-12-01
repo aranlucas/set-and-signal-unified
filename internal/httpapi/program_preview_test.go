@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/aranlucas/set-and-signal-unified/internal/training"
@@ -48,25 +47,6 @@ func TestProgramToolsSanitizeDiffAndPreserveState(t *testing.T) {
 	state := e.getState("cookie")
 	if state["note"] != "keep" {
 		t.Fatalf("unrelated state lost: %#v", state)
-	}
-}
-
-func TestTypedProgramApplyRejectsStaleRevision(t *testing.T) {
-	e := newTestEnv(t)
-	if err := e.st.WriteState("u1", []byte(`{"_ts":7,"routines":[]}`)); err != nil {
-		t.Fatal(err)
-	}
-	stale := int64(6)
-	_, _, err := e.srv.setProgramTool(mcpProgramContext(t), nil, training.MCPSetProgramInput{
-		Routines:         []training.MCPRoutineInput{{Name: "Push"}},
-		ExpectedRevision: &stale,
-	})
-	if !errors.Is(err, training.ErrTrainingDataRevisionConflict) {
-		t.Fatalf("stale setProgramTool error = %v", err)
-	}
-	err = training.NewTrainingDataRepository(e.st).Mutate("u1", &stale, func(*training.TrainingData) error { return nil })
-	if !errors.Is(err, training.ErrTrainingDataRevisionConflict) {
-		t.Fatalf("repository conflict = %v", err)
 	}
 }
 

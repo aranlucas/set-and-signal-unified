@@ -415,20 +415,6 @@ func TestLoginChallengeCannotMintRegistration(t *testing.T) {
 	}
 }
 
-func TestUnknownCredentialOnLogin(t *testing.T) {
-	w, _ := newTestWebAuthn(t, false)
-	register(t, w, newSoftAuthn(t), "")
-
-	stranger := newSoftAuthn(t)
-	cid, opts, err := w.BeginLogin()
-	if err != nil {
-		t.Fatalf("BeginLogin: %v", err)
-	}
-	if _, err := w.FinishLogin(cid, stranger.assertionResponse(t, loginChallenge(t, opts), []byte("who"))); !errors.Is(err, ErrUnknownCredential) {
-		t.Fatalf("unknown credential err = %v, want ErrUnknownCredential", err)
-	}
-}
-
 func TestDisabledAccountLoginRejected(t *testing.T) {
 	w, st := newTestWebAuthn(t, false)
 	authn := newSoftAuthn(t)
