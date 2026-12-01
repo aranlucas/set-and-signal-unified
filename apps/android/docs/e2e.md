@@ -39,6 +39,24 @@ model. It does not start Metro or a web server.
 
 ## Run
 
+To reproduce the reliability job locally, use a disposable API 36 Google APIs
+Pixel 7 emulator, JDK 17 and the workspace's locked dependencies. From the
+repository root, with that emulator selected by `ANDROID_SERIAL`, run:
+
+```sh
+pnpm install --frozen-lockfile
+cd apps/android
+pnpm exec expo prebuild --platform android --no-install
+abi="$(adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')"
+(cd android && ./gradlew :app:assembleRelease "-PreactNativeArchitectures=$abi" --build-cache)
+adb -s "$ANDROID_SERIAL" install -r android/app/build/outputs/apk/release/app-release.apk
+E2E_DEVICE="$ANDROID_SERIAL" E2E_TELEMETRY_DISABLED=1 pnpm exec e2e run tests/e2e/offline-session.e2e.ts --target android
+```
+
+The hosted emulator uses `x86_64`. An Apple Silicon emulator uses
+`arm64-v8a`. Each build assembles the release variant. Gradle can reuse task
+outputs whose declared inputs match. The installed-app test runs every time.
+
 ```sh
 pnpm run build:apk                    # or build and install however you prefer
 adb install -r artifacts/Fivefold.apk
