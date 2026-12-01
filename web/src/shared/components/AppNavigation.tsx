@@ -133,6 +133,7 @@ export default function AppNavigation({ onStart }: AppNavigationProps) {
         />
       )}
       <aside
+        id="training-navigation"
         ref={sidebar}
         inert={mobile && !open}
         className={`app-sidebar ${open ? "is-open" : ""}`}
@@ -225,6 +226,7 @@ export default function AppNavigation({ onStart }: AppNavigationProps) {
             className="topbar-menu"
             aria-label={t("dashboard.openMenu", "Open navigation")}
             aria-expanded={open}
+            aria-controls="training-navigation"
             onClick={() => setOpen(true)}
           >
             <Menu size={22} />
