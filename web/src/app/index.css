@@ -740,6 +740,8 @@ select {
   position: fixed;
   z-index: 55;
   inset: 0 auto 0 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   width: 232px;
   background: var(--card);
   border-right: 1px solid var(--border);
@@ -2265,10 +2267,11 @@ select {
 }
 @media (max-width: 1023px) {
   .topbar-menu,
+  .nav-close,
   .theme-toggle,
   .topbar-search {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
     justify-content: center;
   }
 }
