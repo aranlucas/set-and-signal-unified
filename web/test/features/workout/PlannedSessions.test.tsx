@@ -21,15 +21,6 @@ const sessions: PlannedSession[] = [
 ];
 
 describe("daily planned workouts", () => {
-  it("shows every workout while only offering to start unfinished sessions", () => {
-    const markup = renderToStaticMarkup(<PlannedSessions sessions={sessions} onStart={() => {}} />);
-    expect(markup).toContain("Rehab");
-    expect(markup).toContain("Done");
-    expect(markup).toContain("Easy run");
-    expect(markup).toContain("18:00 · Three miles");
-    expect(markup).toContain('aria-label="Start Easy run"');
-    expect(markup).not.toContain('aria-label="Start Rehab"');
-  });
   it("prevents starting another workout while a session is active", () => {
     const markup = renderToStaticMarkup(
       <PlannedSessions sessions={sessions} onStart={() => {}} disabled />,

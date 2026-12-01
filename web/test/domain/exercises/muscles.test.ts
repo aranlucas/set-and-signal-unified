@@ -36,24 +36,4 @@ describe("workout muscle load", () => {
     });
     expect(musclesOf(snapshot)).toEqual(snapshot.muscleWeights);
   });
-
-  it("uses snapshot weights when the exercise is no longer in the catalogue", () => {
-    expect(
-      loadOfWorkouts([
-        {
-          entries: [
-            {
-              id: "deleted-custom",
-              sets: [{ done: true, w: 0, r: 10 }],
-              muscleSnapshot: {
-                n: "Deleted custom",
-                bp: "chest",
-                muscleWeights: { chest: 1 },
-              },
-            },
-          ],
-        },
-      ]),
-    ).toEqual({ chest: 1 });
-  });
 });

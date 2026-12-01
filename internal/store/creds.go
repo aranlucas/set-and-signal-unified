@@ -16,22 +16,6 @@ type Credential struct {
 	Transports string `json:"-"`
 }
 
-func (s *Store) UpsertCredential(c Credential) error {
-	if _, err := s.DB.Exec(
-		`INSERT INTO credentials (id, user_id, public_key, counter, transports)
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(id) DO UPDATE SET
-		   user_id = excluded.user_id,
-		   public_key = excluded.public_key,
-		   counter = excluded.counter,
-		   transports = excluded.transports`,
-		c.ID, c.UserID, c.PublicKey, c.Counter, c.Transports,
-	); err != nil {
-		return fmt.Errorf("store: upsert credential %s: %w", c.ID, err)
-	}
-	return nil
-}
-
 // CredentialByID returns nil, nil when absent.
 func (s *Store) CredentialByID(id string) (*Credential, error) {
 	var c Credential

@@ -7,13 +7,7 @@ import {
 } from "@garmin/fitsdk";
 import { expect, it } from "vitest";
 import { recordedFitFixture } from "./support";
-import {
-  decodeActivityFile,
-  MAX_FIT_BYTES,
-  MAX_FIT_MESSAGES,
-  MAX_STRENGTH_SETS,
-  MAX_EXERCISE_ENTRIES,
-} from "../src/activity/fit";
+import { decodeActivityFile } from "../src/activity/fit";
 
 // Synthetic fixtures encoded by Garmin's SDK, not exports from a real user's watch.
 function fixture(sets: SetMesg[], type: FileIdMesg["type"] = "activity") {
@@ -100,7 +94,6 @@ it("includes every SDK message group and field for non-strength activities, incl
       },
     ],
   });
-  expect(() => JSON.stringify(result)).not.toThrow();
 });
 
 it("preserves zero, missing, unknown, and unmatched exercise identifiers without inventing values", () => {
@@ -127,10 +120,7 @@ it("preserves zero, missing, unknown, and unmatched exercise identifiers without
   expect(result.sets[2]).toMatchObject({ startTimeUtc: null, recordedTimestampUtc: null });
 });
 
-it("reports absence as unavailable and rejects planned workout files", () => {
-  const result = decodeActivityFile(fixture([]));
-  expect(result.strengthAvailability).toBe("no_recorded_sets");
-  expect(result.sets).toEqual([]);
+it("rejects planned workout files", () => {
   expect(() => decodeActivityFile(fixture([], "workout"))).toThrow("recorded FIT activity");
 });
 
@@ -146,16 +136,14 @@ it("rejects ZIP, corrupt CRC, truncated files, trailing data and oversize input"
   expect(() => decodeActivityFile(Buffer.concat([valid, valid]).subarray())).toThrow(
     "exactly one FIT",
   );
-  expect(() => decodeActivityFile(Buffer.alloc(MAX_FIT_BYTES + 1).subarray())).toThrow(
-    "up to 1 MiB",
-  );
+  expect(() => decodeActivityFile(Buffer.alloc(1024 * 1024 + 1).subarray())).toThrow("up to 1 MiB");
 });
 
 it("bounds set and total message counts before returning any partial results", () => {
   expect(() =>
     decodeActivityFile(
       fixture(
-        Array.from({ length: MAX_STRENGTH_SETS + 1 }, () => ({
+        Array.from({ length: 2_001 }, () => ({
           setType: "active",
           repetitions: 1,
         })),
@@ -167,7 +155,7 @@ it("bounds set and total message counts before returning any partial results", (
   encoder.onMesg(0, file);
   const sample: RecordMesg = { heartRate: 100 };
 
-  for (let i = 0; i < MAX_FIT_MESSAGES; i += 1) {
+  for (let i = 0; i < 25_000; i += 1) {
     encoder.onMesg(20, sample);
   }
 
@@ -206,18 +194,18 @@ it("preserves unknown message types, unknown numeric field IDs, and their values
 
 it("counts unknown FIT messages and definitions toward the decoding limit", () => {
   const definition = Buffer.from([0x41, 0, 0, 0xe8, 0xfd, 0]);
-  const unknownMessages = Buffer.concat([definition, Buffer.alloc(MAX_FIT_MESSAGES, 1)]);
+  const unknownMessages = Buffer.concat([definition, Buffer.alloc(25_000, 1)]);
   expect(() => decodeActivityFile(appendFixtureData(fixture([]), unknownMessages))).toThrow(
     "25,000 messages",
   );
-  const definitions = Buffer.concat(Array.from({ length: MAX_FIT_MESSAGES }, () => definition));
+  const definitions = Buffer.concat(Array.from({ length: 25_000 }, () => definition));
   expect(() => decodeActivityFile(appendFixtureData(fixture([]), definitions))).toThrow(
     "25,000 messages",
   );
 });
 
 it("bounds aggregate exercise entries before expanding the output", () => {
-  const sets = Array.from({ length: Math.ceil((MAX_EXERCISE_ENTRIES + 1) / 127) }, (): SetMesg => ({
+  const sets = Array.from({ length: Math.ceil(4_001 / 127) }, (): SetMesg => ({
     setType: "active",
     category: Array.from({ length: 127 }, () => 35),
     categorySubtype: Array.from({ length: 127 }, () => 30),

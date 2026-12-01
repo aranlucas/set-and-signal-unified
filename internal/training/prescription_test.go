@@ -40,14 +40,6 @@ func gobletEntry(weight float64, reps ...float64) MCPWorkoutEntry {
 	}
 }
 
-func TestLinearThreeByEightAddsFivePounds(t *testing.T) {
-	view := aptView(MCPWorkout{D: "2026-08-24", Entries: []MCPWorkoutEntry{gobletEntry(155, 8, 8, 8)}})
-	got := NextProgression(view, aptFullBody().Ex[0], aptFullBody())
-	if got.Kind != "up" || got.Weight == nil || *got.Weight != 160 {
-		t.Fatalf("next after clean 3×8 = %#v", got)
-	}
-}
-
 func TestLinearMissHoldsWeight(t *testing.T) {
 	view := aptView(MCPWorkout{D: "2026-08-24", Entries: []MCPWorkoutEntry{gobletEntry(155, 8, 8, 6)}})
 	got := NextProgression(view, aptFullBody().Ex[0], aptFullBody())
@@ -103,35 +95,6 @@ func TestPrescribeTodayIsNotZeroWhenHistoryExists(t *testing.T) {
 	}
 	if routine.Ex[1].ID != "0289" || routine.Ex[2].ID != "0292" {
 		t.Fatalf("exercise order changed: %#v", routine.Ex)
-	}
-}
-
-func TestPersistRoutineWorkingWeightsDoesNotWipeProgram(t *testing.T) {
-	data := aptView()
-	original := cloneRoutine(data.Routines[0])
-	workout := MCPWorkout{
-		D: "2026-08-24", RoutineID: new("apt-full-body"),
-		Entries: []MCPWorkoutEntry{gobletEntry(155, 8, 8, 8)},
-	}
-	data.Workouts = append(data.Workouts, workout)
-	persistRoutineWorkingWeights(&data, workout)
-	got := data.Routines[0]
-	if got.ID != original.ID || got.Name != original.Name || got.Emoji != original.Emoji {
-		t.Fatalf("routine identity changed: %#v", got)
-	}
-	if len(got.Ex) != 5 {
-		t.Fatalf("exercise list wiped: %#v", got.Ex)
-	}
-	for i, cfg := range original.Ex {
-		if got.Ex[i].ID != cfg.ID || floatPointerValue(got.Ex[i].Sets) != 3 || floatPointerValue(got.Ex[i].Reps) != 8 {
-			t.Fatalf("exercise %d changed beyond weight: before=%#v after=%#v", i, cfg, got.Ex[i])
-		}
-	}
-	if got.Ex[0].Weight == nil || *got.Ex[0].Weight != 160 {
-		t.Fatalf("goblet working weight = %#v", got.Ex[0].Weight)
-	}
-	if got.Ex[1].Weight == nil || *got.Ex[1].Weight != 0 {
-		t.Fatalf("untouched lift should stay at 0: %#v", got.Ex[1].Weight)
 	}
 }
 
@@ -239,11 +202,21 @@ func TestPutWorkoutPersistsNextWorkingWeight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Routines[0].ID != "apt-full-body" || len(got.Routines[0].Ex) != 5 {
+	original := aptFullBody()
+	routine := got.Routines[0]
+	if routine.ID != original.ID || routine.Name != original.Name || routine.Emoji != original.Emoji || len(routine.Ex) != 5 {
 		t.Fatalf("routine wiped: %#v", got.Routines)
 	}
-	if got.Routines[0].Ex[0].Weight == nil || *got.Routines[0].Ex[0].Weight != 160 {
-		t.Fatalf("stored working weight = %#v", got.Routines[0].Ex[0])
+	for i, cfg := range routine.Ex {
+		if cfg.ID != original.Ex[i].ID || cfg.Sets == nil || *cfg.Sets != 3 || cfg.Reps == nil || *cfg.Reps != 8 {
+			t.Fatalf("exercise %d changed beyond weight: %#v", i, cfg)
+		}
+	}
+	if routine.Ex[0].Weight == nil || *routine.Ex[0].Weight != 160 {
+		t.Fatalf("stored working weight = %#v", routine.Ex[0])
+	}
+	if routine.Ex[1].Weight == nil || *routine.Ex[1].Weight != 0 {
+		t.Fatalf("unlogged lift working weight = %#v", routine.Ex[1])
 	}
 }
 

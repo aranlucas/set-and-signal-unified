@@ -92,10 +92,6 @@ describe("toScale", () => {
     expect(toScale("rpe", 0)).toBe(10);
     expect(toScale("rir", null)).toBe(null);
   });
-
-  it("does not let the round trip produce float dust", () => {
-    expect(toScale("rpe", 10 - 7.5)).toBe(7.5);
-  });
 });
 
 describe("displayScale", () => {

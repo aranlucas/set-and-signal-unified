@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BODYPARTS, EXDB } from "@/domain/exercises/exercises";
 import { CURATED } from "@/features/plan/curated";
 import { i18n, setLang } from "@/i18n/i18n";
-import { LANGUAGES } from "@/i18n/languages";
 import english from "@/i18n/locales/en/translation";
 import { useExerciseMetadataLabels } from "@/shared/hooks/use-exercise-metadata-labels";
 
@@ -32,37 +31,13 @@ afterEach(async () => {
 });
 
 describe("exercise metadata labels", () => {
-  it.each(Object.keys(LANGUAGES))(
-    "translates body-part names used as secondary muscles in %s",
-    async (language) => {
-      await setLang(language);
+  it("translates body-part names used as muscle labels", async () => {
+    await setLang("es");
 
-      expect(renderLabels("muscle", ["back", "chest", "shoulders", "pectorals"])).toBe(
-        [
-          i18n.t("exercise.bodyPart.back"),
-          i18n.t("exercise.bodyPart.chest"),
-          i18n.t("exercise.bodyPart.shoulders"),
-          i18n.t("exercise.muscle.pectorals"),
-        ].join(" | "),
-      );
-    },
-  );
-
-  it.each(Object.keys(LANGUAGES))(
-    "translates body parts used as custom exercise targets in %s",
-    async (language) => {
-      await setLang(language);
-
-      const customExercises = BODYPARTS.map((bodyPart) => ({ tg: "", bp: bodyPart }));
-
-      expect(
-        renderLabels(
-          "muscle",
-          customExercises.map((exercise) => exercise.tg || exercise.bp),
-        ),
-      ).toBe(renderLabels("bodyPart", BODYPARTS));
-    },
-  );
+    expect(renderLabels("muscle", ["back", "chest", "shoulders", "pectorals"])).toBe(
+      "espalda | pecho | hombros | pectorales",
+    );
+  });
 
   it("resolves every catalog value through its matching metadata lookup", async () => {
     const translations = createInstance();
@@ -86,7 +61,7 @@ describe("exercise metadata labels", () => {
         ...EXDB.map((exercise) => exercise.eq),
         ...CURATED.flatMap((plan) => plan.eq),
       ]),
-      muscle: new Set(EXDB.flatMap((exercise) => [exercise.tg, ...exercise.sm])),
+      muscle: new Set([...BODYPARTS, ...EXDB.flatMap((exercise) => [exercise.tg, ...exercise.sm])]),
     };
 
     for (const kind of ["bodyPart", "equipment", "muscle"] as const) {

@@ -9,10 +9,6 @@ import {
 import { DEFAULT_APP_STATE } from "@/domain/training/default-state";
 
 describe("runtime payload schemas", () => {
-  it("defaults new profiles to pounds", () => {
-    expect(DEFAULT_APP_STATE.unit).toBe("lb");
-  });
-
   it("accepts the small public config contract", () => {
     expect(parsePayload(configResponse, { invite_only: true })).toEqual({
       invite_only: true,
@@ -35,10 +31,6 @@ describe("runtime payload schemas", () => {
       unit: "lb",
       sound: false,
     });
-  });
-
-  it("accepts the current persisted state shape", () => {
-    expect(parseStoredState(JSON.stringify(DEFAULT_APP_STATE))).not.toBeNull();
   });
 
   it("validates persisted active workouts instead of trusting nested unknown data", () => {

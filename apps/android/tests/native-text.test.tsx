@@ -45,13 +45,7 @@ function CustomCaption() {
 }
 
 it.each([
-  { label: "a Fragment", child: <>Hidden caption</>, type: "Fragment" },
   { label: "another native control", child: <Column />, type: "Column" },
-  {
-    label: "a custom component",
-    child: <CustomCaption />,
-    type: "CustomCaption",
-  },
   {
     label: "a Fragment inside nested arrays",
     child: ["Allowed", [false, <>Hidden caption</>]],

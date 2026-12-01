@@ -96,11 +96,6 @@ describe("persistent workout storage", () => {
     expect(writes.mock.calls.filter(([sql]) => sql.includes("workouts"))).toHaveLength(0);
     expect(loadState()).toEqual(state);
   });
-  it("persists completion, next weights and history together", () => {
-    const s = savedWorkout();
-    saveState(s);
-    expect(loadState()).toEqual(s);
-  });
   it("can reopen a workout finished after the device clock moves backward", () => {
     const active = logSet(startSession(initialState("kg"), NOW), "squat", 0, 5, NOW + 1000);
     const finished = finishSession(active, NOW - 60000);

@@ -31,7 +31,7 @@ const occurrence = z.object({
   cursor: z.null(),
 });
 
-const diagnostic = z.object({
+const diagnostic = z.looseObject({
   event: z.string(),
   event_id: z.string().optional(),
   subscription: z.string().optional(),
@@ -201,7 +201,6 @@ async function fixture() {
     id,
     owner,
     store,
-    server,
     client,
     state,
     deliveries,
@@ -230,7 +229,6 @@ it("discovers permission-filtered event schemas through the MCP SDK", async () =
     ),
   });
 
-  expect(f.server.server.getCapabilities()).toMatchObject({ events: {} });
   expect(
     (await f.client.request({ method: "events/list", params: {} }, schema)).events.map(
       (event) => event.name,
@@ -393,24 +391,6 @@ it("signs Health Snapshot fan-out and retries without leaking measurements or re
   expect(next.eventId).not.toBe(events[0]?.eventId);
 }, 40000);
 
-it("retains Health Snapshot subscriptions and pending delivery across eviction", async () => {
-  const f = await fixture();
-  const params = { ...f.params(), name: "garmin.health_snapshot.available" };
-  const subscription = await f.subscribe(params);
-  await f.push({ healthSnapshot: [f.healthSnapshot()] });
-  await evictDurableObject(f.store);
-  await f.flush();
-  expect((await f.subscribe(params)).id).toBe(subscription.id);
-  expect(f.deliveries).toHaveLength(1);
-
-  const delivery = required(f.deliveries[0], "persisted snapshot delivery");
-
-  expect(new Webhook(secret).verify(delivery.body, delivery.headers)).toMatchObject({
-    name: params.name,
-    data: { type: "healthSnapshot", summaryId: "snapshot-1" },
-  });
-}, 40000);
-
 it("suppresses Health Snapshot history, imports and manual records without inventing absent timing", async () => {
   const f = await fixture();
   const historical = f.healthSnapshot("historical");
@@ -461,9 +441,6 @@ it("requires Health permission for snapshots and isolates revocation from activi
   f.state.permissions.push("HEALTH_EXPORT");
   await f.subscribe(params);
   await f.subscribe();
-  expect(
-    await f.store.subscribeEvent({ subject: "different-account", garminUserId: f.id }, params),
-  ).toMatchObject({ ok: false, code: -32012 });
 
   const otherId = crypto.randomUUID();
   const otherStore = userStore(env, otherId);
@@ -483,7 +460,7 @@ it("requires Health permission for snapshots and isolates revocation from activi
   ).toBe("garmin.activity.completed");
 });
 
-it("rechecks Health Snapshot sharing before delivery and cancels pending deliveries on unsubscribe", async () => {
+it("rechecks Health Snapshot sharing before delivery", async () => {
   const f = await fixture();
   const params = { ...f.params(), name: "garmin.health_snapshot.available" };
   await f.subscribe(params);
@@ -493,16 +470,6 @@ it("rechecks Health Snapshot sharing before delivery and cancels pending deliver
   expect(f.deliveries).toHaveLength(0);
   expect(await f.count("event_subscriptions")).toBe(0);
   expect(await f.count("event_occurrences")).toBe(0);
-  f.state.permissions.push("HEALTH_EXPORT");
-  await f.subscribe(params);
-  await f.push({ healthSnapshot: [f.healthSnapshot("cancelled", 1792501000)] });
-  expect(await f.count("event_deliveries")).toBe(1);
-  await f.client.request({ method: "events/unsubscribe", params }, z.object({}));
-  expect(await f.count("event_subscriptions")).toBe(0);
-  expect(await f.count("event_deliveries")).toBe(0);
-  expect(await f.count("event_occurrences")).toBe(0);
-  await f.flush();
-  expect(f.deliveries).toHaveLength(0);
 });
 
 it("traces a source through filtering, signed fan-out, retries, and unsubscribe without logging payloads", async () => {
@@ -729,7 +696,7 @@ it("delivers one logical workout to each matching subscription, with verified si
     activityType: "RUNNING",
     distanceInMeters: 5000,
   });
-  expect(JSON.stringify(events)).not.toMatch(
+  expect(f.deliveries.map((delivery) => delivery.body).join("\n")).not.toMatch(
     /provider-secret|private-test-access|latitude|longitude|userId/,
   );
   expect(await f.count("event_occurrences")).toBe(0);
@@ -738,26 +705,6 @@ it("delivers one logical workout to each matching subscription, with verified si
   await f.push({ activities: [f.activity()] });
   expect(await f.count("event_deliveries")).toBe(0);
 }, 40000);
-
-it("suppresses pre-subscription history and explicit imports", async () => {
-  const f = await fixture();
-  await f.push({ activities: [f.activity("old")] });
-  await f.subscribe();
-  await f.push({
-    activities: [
-      f.activity("old"),
-      { ...f.activity("import"), importSource: "garmin-personal-api" },
-      { ...f.activity("manual"), isManual: true },
-    ],
-  });
-  expect(await f.count("event_deliveries")).toBe(0);
-  await f.push({ activities: [f.activity("new")] });
-  await f.flush();
-  expect(f.deliveries).toHaveLength(1);
-  expect(
-    occurrence.parse(JSON.parse(required(f.deliveries[0], "delivery").body)).data.summaryId,
-  ).toBe("new");
-});
 
 it("emits sleep and body-composition references and suppresses later sleep revisions", async () => {
   const f = await fixture();

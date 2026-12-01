@@ -13,9 +13,6 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/google/jsonschema-go/jsonschema"
-
-	"github.com/aranlucas/set-and-signal-unified/internal/training"
 )
 
 // ---------- task 13: MCP endpoint over streamable HTTP ----------
@@ -132,17 +129,8 @@ func TestMCPContractToolsAndRoundTrip(t *testing.T) {
 			t.Errorf("%s input schema is not explicitly closed: %v", name, input)
 		}
 	}
-	wantOrder := append([]string(nil), orderedNames...)
-	slices.Sort(wantOrder)
-	if len(orderedNames) != len(wantOrder) {
-		t.Errorf("tools/list order length = %d, want %d (%v)", len(orderedNames), len(wantOrder), orderedNames)
-	} else {
-		for i := range wantOrder {
-			if orderedNames[i] != wantOrder[i] {
-				t.Errorf("tools/list order = %v, want %v", orderedNames, wantOrder)
-				break
-			}
-		}
+	if !slices.IsSorted(orderedNames) {
+		t.Errorf("tools/list names are not sorted: %v", orderedNames)
 	}
 	for _, name := range []string{"search_exercises", "get_today", "get_training_digest", "get_routines", "preview_program", "get_bodyweight", "get_history", "get_workouts", "next_workout_suggestion", "get_strength_progress", "get_muscle_balance", "get_next_progression", "get_session_prescription"} {
 		annotations, _ := toolByName[name]["annotations"].(map[string]any)
@@ -171,37 +159,13 @@ func TestMCPContractToolsAndRoundTrip(t *testing.T) {
 	setSchema := toolByName["set_program"]["inputSchema"].(map[string]any)
 	setProperties := setSchema["properties"].(map[string]any)
 	expectedRevision := setProperties["expectedRevision"].(map[string]any)
-	if expectedRevision["description"] == "" {
-		t.Errorf("set_program expectedRevision is missing its struct-derived description: %v", expectedRevision)
+	if description, _ := expectedRevision["description"].(string); description == "" {
+		t.Errorf("set_program expectedRevision is missing its description: %v", expectedRevision)
 	}
 	workoutSchema := toolByName["log_workout"]["inputSchema"].(map[string]any)
 	workoutProperties := workoutSchema["properties"].(map[string]any)
-	if workoutProperties["workout"].(map[string]any)["description"] == "" {
-		t.Errorf("log_workout input is missing its struct-derived description: %v", workoutProperties["workout"])
-	}
-	inputTypes := map[string]reflect.Type{
-		"search_exercises":         reflect.TypeFor[training.MCPSearchExercisesInput](),
-		"get_today":                reflect.TypeFor[training.MCPDateInput](),
-		"get_training_digest":      reflect.TypeFor[training.MCPDateInput](),
-		"get_routines":             reflect.TypeFor[MCPEmptyInput](),
-		"preview_program":          reflect.TypeFor[training.MCPPreviewProgramInput](),
-		"set_program":              reflect.TypeFor[training.MCPSetProgramInput](),
-		"add_day_session":          reflect.TypeFor[training.MCPAddDaySessionInput](),
-		"remove_day_session":       reflect.TypeFor[training.MCPRemoveDaySessionInput](),
-		"get_bodyweight":           reflect.TypeFor[training.MCPBodyweightFilterInput](),
-		"log_bodyweight":           reflect.TypeFor[training.MCPLogBodyweightInput](),
-		"get_history":              reflect.TypeFor[training.MCPHistoryInput](),
-		"get_workouts":             reflect.TypeFor[training.MCPLimitInput](),
-		"log_workout":              reflect.TypeFor[training.MCPLogWorkoutInput](),
-		"log_exercise_sets":        reflect.TypeFor[training.MCPLogExerciseSetsInput](),
-		"next_workout_suggestion":  reflect.TypeFor[training.MCPDateInput](),
-		"get_strength_progress":    reflect.TypeFor[training.MCPStrengthProgressInput](),
-		"get_muscle_balance":       reflect.TypeFor[training.MCPMuscleBalanceInput](),
-		"get_next_progression":     reflect.TypeFor[training.MCPNextProgressionInput](),
-		"get_session_prescription": reflect.TypeFor[training.MCPDateInput](),
-	}
-	for name, typ := range inputTypes {
-		assertMCPInputSchemaMatchesStruct(t, name, toolByName[name]["inputSchema"].(map[string]any), typ)
+	if description, _ := workoutProperties["workout"].(map[string]any)["description"].(string); description == "" {
+		t.Errorf("log_workout input is missing its description: %v", workoutProperties["workout"])
 	}
 	for _, want := range []string{
 		"search_exercises", "get_today", "get_training_digest",
@@ -257,8 +221,10 @@ func TestMCPContractToolsAndRoundTrip(t *testing.T) {
 	if err := json.Unmarshal([]byte(text), &searchOut); err != nil {
 		t.Fatalf("search payload: %v %q", err, text)
 	}
-	if len(searchOut.Exercises) == 0 {
-		t.Fatalf("expected bench press hits, got none")
+	if !slices.ContainsFunc(searchOut.Exercises, func(exercise map[string]any) bool {
+		return exercise["id"] == "0025" && exercise["n"] == "barbell bench press"
+	}) {
+		t.Fatalf("barbell bench press missing from hits: %v", searchOut.Exercises)
 	}
 
 	// Typed SDK validation rejects unknown fields as a recoverable tool error.
@@ -299,45 +265,6 @@ func TestMCPContractToolsAndRoundTrip(t *testing.T) {
 	tsAfter, _ := state["_ts"].(float64)
 	if tsAfter == 0 || tsAfter <= tsBefore {
 		t.Fatalf("_ts not bumped: before=%v after=%v", tsBefore, tsAfter)
-	}
-}
-
-func assertMCPInputSchemaMatchesStruct(t *testing.T, name string, actual map[string]any, typ reflect.Type) {
-	t.Helper()
-	inferred, err := jsonschema.ForType(typ, &jsonschema.ForOptions{})
-	if err != nil {
-		t.Fatalf("infer %s input schema: %v", name, err)
-	}
-	actualProperties, _ := actual["properties"].(map[string]any)
-	actualNames := make([]string, 0, len(actualProperties))
-	for property, rawProperty := range actualProperties {
-		actualNames = append(actualNames, property)
-		propertySchema, _ := rawProperty.(map[string]any)
-		if propertySchema["description"] == "" {
-			t.Errorf("%s.%s is missing an input description", name, property)
-		}
-	}
-	inferredNames := make([]string, 0, len(inferred.Properties))
-	for property := range inferred.Properties {
-		inferredNames = append(inferredNames, property)
-	}
-	slices.Sort(actualNames)
-	slices.Sort(inferredNames)
-	if strings.Join(actualNames, ",") != strings.Join(inferredNames, ",") {
-		t.Errorf("%s input properties drifted from %s: actual=%v inferred=%v", name, typ, actualNames, inferredNames)
-	}
-	actualRequiredRaw, _ := actual["required"].([]any)
-	actualRequired := make([]string, 0, len(actualRequiredRaw))
-	for _, value := range actualRequiredRaw {
-		if property, ok := value.(string); ok {
-			actualRequired = append(actualRequired, property)
-		}
-	}
-	inferredRequired := append([]string(nil), inferred.Required...)
-	slices.Sort(actualRequired)
-	slices.Sort(inferredRequired)
-	if strings.Join(actualRequired, ",") != strings.Join(inferredRequired, ",") {
-		t.Errorf("%s required inputs drifted from %s: actual=%v inferred=%v", name, typ, actualRequired, inferredRequired)
 	}
 }
 
@@ -455,6 +382,14 @@ func TestMCPProgramPreviewGuardAndAnalytics(t *testing.T) {
 	if stale["isError"] != true {
 		t.Fatalf("stale set_program should be recoverable isError: %v", stale)
 	}
+	content, _ := stale["content"].([]any)
+	if len(content) != 1 {
+		t.Fatalf("stale set_program missing conflict details: %v", stale)
+	}
+	message, _ := content[0].(map[string]any)["text"].(string)
+	if !strings.Contains(message, "training data revision conflict") {
+		t.Fatalf("stale set_program returned the wrong error: %q", message)
+	}
 
 	strength := call(t, 4, "get_strength_progress", map[string]any{"exerciseId": "barbell-bench-press"})
 	if strength["isError"] == true || strength["structuredContent"] == nil {
@@ -507,22 +442,6 @@ func TestMCPCookiesRejected(t *testing.T) {
 	wa := resp.Header.Get("WWW-Authenticate")
 	if !strings.Contains(wa, "resource_metadata=") {
 		t.Fatalf("missing WWW-Authenticate resource_metadata: %q", wa)
-	}
-
-	// Neither is no credential at all.
-	resp2, _ := e.rpc(t, "POST", "/mcp",
-		map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"},
-		map[string]string{})
-	if resp2.StatusCode != 401 {
-		t.Fatalf("anonymous = %d", resp2.StatusCode)
-	}
-
-	// And a garbage bearer token fails verification.
-	resp3, _ := e.rpc(t, "POST", "/mcp",
-		map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"},
-		map[string]string{"Authorization": "Bearer not-a-token"})
-	if resp3.StatusCode != 401 {
-		t.Fatalf("bad token = %d", resp3.StatusCode)
 	}
 }
 

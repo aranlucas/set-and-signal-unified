@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { calendarDate, isBoundedDateRange } from "../tool-input";
 
-export const trainingId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const trainingId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
 // Training API V2 2.0 (2026-10-15), sections 3–4. Bounds below are local limits.
 export const workoutStep = z

@@ -70,7 +70,7 @@ export const POLICIES_FOR: Record<Mode, PolicyId[]> = {
 
 // Sessions of repeated misses before a deload. Greyskull resets on the first failure by
 // design; linear gives one more crack, then drops 10% so a stall cannot last forever.
-export const DELOAD_AFTER: Record<Exclude<PolicyId, "off">, number> = {
+const DELOAD_AFTER: Record<Exclude<PolicyId, "off">, number> = {
   linear: 2,
   fivefold: 3,
   greyskull: 1,
@@ -234,7 +234,7 @@ export function sessionsFor(
 }
 
 // How many sessions in a row ended in a miss, counting back from the most recent.
-export function stallCount(sessions: ReadonlyArray<StallCountProps>): number {
+function stallCount(sessions: ReadonlyArray<StallCountProps>): number {
   let missedSessions = 0;
 
   for (let i = sessions.length - 1; i >= 0; i--) {
