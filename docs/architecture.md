@@ -1,100 +1,126 @@
 # Architecture
 
-Set & Signal ships as one Go server with an embedded React application. The
-repository separates deployable entry points, backend domains, frontend
-features, generated assets, and infrastructure so a change has one obvious
-home.
+Set & Signal is one pnpm workspace and one Go module. The Go server embeds the
+web app; the Android app and the Garmin connector are deployed separately.
 
 ## Repository map
 
 ```text
 .
 ├── cmd/
-│   ├── opengym-api/       # production server entry point
-│   └── opengym-convex-key/ # signing-key initialization
+│   ├── opengym-api/        # production server entry point
+│   └── opengym-convex-key/ # creates the Convex signing key, prints its JWKS
 ├── internal/
-│   ├── httpapi/           # HTTP routes, auth guards, static SPA and MCP transport
-│   ├── training/          # training model, repository, analytics and prescriptions
-│   ├── exercises/         # embedded exercise catalogue
-│   ├── store/             # SQLite access and migrations
-│   └── ...                # auth, OAuth, push, presence, AI and configuration
+│   ├── httpapi/            # routes, auth guards, static SPA, MCP transport
+│   ├── training/           # typed training state, analytics, prescriptions
+│   ├── garmin/             # product Garmin grant, PKCE connect, publication journal
+│   ├── convex/             # Convex client and service tokens
+│   ├── store/              # SQLite access and migrations
+│   └── ...                 # auth, oauth, push, presence, ai, config
 ├── web/
-│   ├── catalog/           # authored exercise catalogue and instruction shards
-│   ├── scripts/           # catalogue generation and validation
-│   └── src/
-│       ├── app/           # bootstrap, router, global styles and client store
-│       ├── domain/        # framework-light exercise and training rules
-│       ├── features/      # pages and sheets grouped by user flow
-│       ├── generated/     # generated source consumed by the app
-│       ├── i18n/          # translation runtime, types and locale catalogues
-│       └── shared/        # reusable components, hooks, utilities and UI primitives
-├── docs/                  # product, design, architecture and i18n references
-└── .railway/              # Railway infrastructure as code
+│   ├── catalog/            # authored exercise catalogue and instruction shards
+│   ├── convex/             # Convex schema and functions for training records
+│   ├── scripts/            # catalogue generation and validation
+│   └── src/                # app → features → domain → shared
+├── apps/android/           # native Expo app
+├── apps/garmin/            # Garmin connector Worker (+ codegen/ for API schemas)
+├── packages/training/      # shared TypeScript training rules
+├── packages/exercises/     # generated exercise catalogue (Go embed + JSON)
+└── .railway/               # Railway infrastructure as code (separate Go module)
 ```
 
-## Backend boundaries
+## Who owns what
 
-`cmd/opengym-api` is the composition root. It opens the store, constructs auth,
-OAuth, WebAuthn, push, presence, and AI services, then passes those dependencies
-to `internal/httpapi`.
+| Path                | Responsibility                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/android`      | Offline 5×5 recorder; optional sign-in that caches web strength routines, records them locally and syncs history; Garmin review and publishing |
+| `web`               | Planning, logging, history, progress and Garmin settings                                                                                       |
+| `packages/training` | Fivefold 5×5 policy, unit conversion, portable completed records, watch workout compiler, FIT review, source reconciliation                    |
+| `internal/training` | Typed Go/MCP adapters, policy application, completion receipts                                                                                 |
+| `internal/garmin`   | Encrypted, scoped connector grant per account; refresh/revocation; durable publication journal                                                 |
+| `apps/garmin`       | Garmin Health/Activity/Training Worker, provider API schemas, FIT decoding, MCP Events                                                         |
 
-`internal/httpapi` owns protocol concerns: request identity, authorization
-guards, JSON responses, route registration, static delivery, and the MCP
-Streamable HTTP endpoint. It delegates durable training state and calculations
-to `internal/training`. Keeping MCP in this transport package avoids a second
-HTTP/auth stack while keeping its data model and computations independent of
-the router.
+## Backend
 
-`internal/training` owns the typed training state, its repository, digest and
-history projections, progression analytics, session prescriptions, and
-exercise-set logging. It may depend on `internal/store` and
-`internal/exercises`; it must not depend on `internal/httpapi`.
-
-The intended dependency direction is:
+`cmd/opengym-api` opens the store, builds auth, OAuth, WebAuthn, push, presence,
+AI and Garmin services, and hands them to `internal/httpapi`. `internal/httpapi`
+owns protocol concerns: identity, guards, JSON, routes, static delivery and the
+MCP Streamable HTTP endpoint. It delegates training state and calculations to
+`internal/training`, which may depend on `internal/store` and
+`internal/exercises` but never on `internal/httpapi`.
 
 ```text
 cmd/opengym-api -> internal/httpapi -> internal/training -> internal/store
-                                   \-> auth/oauth/push/presence/ai
+                                   \-> auth/oauth/push/presence/ai/garmin
 ```
 
-## Frontend boundaries
+## Frontend
 
-- `app` composes the application and may import any frontend layer.
-- `features` own user flows such as Home, Plan, Workout, and Settings. A feature
-  may use `domain`, `i18n`, and `shared` modules.
-- `domain` contains reusable exercise and training rules without route or sheet
-  ownership. It may use `shared` utilities and generated catalogue data.
-- `shared` contains UI primitives and genuinely cross-feature helpers. Do not
-  move a module here only because two nearby files use it.
-- `generated` is rebuilt from `web/catalog` by the catalogue scripts. Edit the
-  catalogue source, not generated output.
+- `app` composes the application and may import any layer.
+- `features` own user flows (Home, Plan, Workout, Settings) and may use `domain`,
+  `i18n` and `shared`.
+- `domain` holds exercise and training rules without route or sheet ownership.
+- `shared` holds UI primitives and genuinely cross-feature helpers.
+- `generated` is rebuilt from `web/catalog`; edit the catalogue, not the output.
 
-Use direct imports rather than new barrel files. Route pages remain lazy-loaded
-from `web/src/app/router.ts` so feature chunks retain their existing loading
-behavior.
+Use direct imports, not barrel files. Route pages stay lazy-loaded from
+`web/src/app/router.ts`.
 
-## Workspace and build
+## Android sign-in and sync
 
-The repository has one pnpm workspace and one lockfile at the root. The `web`
-workspace owns frontend commands. Railway infrastructure uses a separate Go
-module in `.railway` and the Railway CLI.
-Examples:
+The 5×5 path works without an account. Sign-in uses the product's OAuth
+authorization-code + PKCE flow in the system browser; the user approves the app
+on `/oauth/consent`. Session material is kept in Expo SecureStore. Cached
+records, drafts and queued operations are partitioned by account.
 
-```bash
-pnpm install --frozen-lockfile
-pnpm --dir web test
-pnpm --dir web build
-(cd .railway && go test ./... && go vet ./...)
-```
+Finishing a workout writes history, the next 5×5 targets and an outbox entry in
+one SQLite transaction. Operation IDs are stable across restarts. Convex commits
+check expected record values and keep owner-scoped operation receipts, so a
+replay cannot recreate a deleted workout or apply progression twice. On a
+conflict the app reports it and lets the user export the queued edits; it does
+not yet merge them.
 
-The Railpack configuration installs frontend dependencies from that lockfile,
-builds the SPA, then embeds `web/dist` into the Go binary. Runtime state belongs
-under `/data`; it is not part of the image or repository.
+`EXPO_PUBLIC_API_URL` overrides the default API. `FITNESS_QA=1` builds a separate
+`app.fivefold.lifts.qa` install with its own scheme; normal builds keep
+`app.fivefold.lifts` and its signing identity.
+
+## Garmin
+
+The shared Auth service (`auth.aranlucas.workers.dev`) is the Garmin credential
+authority. The Go API holds an encrypted, scoped grant to the connector and never
+sees Garmin provider tokens. `GARMIN_AUTH_ISSUER` (default
+`https://auth.aranlucas.workers.dev/api/auth`) and `GARMIN_MCP_RESOURCE` (default
+`https://garmin-mcp.aranlucas.workers.dev/mcp`) must name the matching issuer and
+connector.
+
+- Web and Android show connection status, a workout preview, a calendar date,
+  explicit publish approval, recorded-activity review and history association.
+  The product MCP adds `get_garmin_day`, `get_garmin_activity` and
+  `publish_garmin_workout`.
+- Publishing journals before each provider write and stores the created workout
+  ID before scheduling. A repeated operation ID returns the same result. An
+  ambiguous provider response stays `needs_review` and is never retried
+  automatically. A successful schedule does not mean the watch downloaded it.
+- Activity review imports FIT sets only where repetitions and load were
+  recorded. Planned targets never become performed sets. The user can import an
+  activity as history, attach it to a routine, or link it to a phone log (the
+  phone's numbers win). Links can be moved or removed.
+- Disconnect revokes this product's grant only; the Auth account's Garmin link
+  stays. Deleting an account removes its grants and journals. The product keeps
+  no second copy of raw Health or FIT data.
+
+## Build and deploy
+
+Railpack installs the web workspace from the root lockfile, builds the SPA, and
+embeds `web/dist` into the Go binary (`railpack.json`). Runtime state lives under
+`/data`. Deploy order for a change that spans parts: Convex functions
+(`pnpm exec convex deploy` from `web`), then the Go API, then the Garmin Worker,
+then an Android build against that API.
 
 ## Compatibility rules
 
-Folder and public product names may evolve without changing persisted
-identifiers. The compatibility-sensitive names listed in
-[the design guide](design.md) require an explicit migration. Preserve API
-payloads, route paths, local-state keys, database filenames, and OAuth scopes
-unless a change includes backwards compatibility and release notes.
+Preserve API payloads, route paths, local-state keys, database filenames, OAuth
+scopes and the identifiers listed in the root README unless a change ships a
+migration. Go and TypeScript implement the same training rules for different
+runtimes; keep their shared fixtures in agreement. Live Garmin and Convex tests
+stay opt-in, and tests never create workouts in a real Garmin account.

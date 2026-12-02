@@ -1,4 +1,2 @@
 # Preserve upstream-generated QA evidence, including CSV CRLF line endings.
 apps/android/artifacts/** -whitespace
-# Reference patches keep the exact context whitespace git apply needs.
-plans/*.patch -whitespace

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm run \"/^dev:/\"",
+    "dev": "pnpm run \"/^dev:(api|web)$/\"",
     "dev:web": "API_TARGET=https://api.set-and-signal.localhost pnpm --dir web dev",
     "dev:api": "set -a && . ./web/.env.local && set +a && ORIGIN=https://set-and-signal.localhost RP_ID=set-and-signal.localhost DATA_DIR=\"$PWD/data\" portless run --name api.set-and-signal go run ./cmd/opengym-api",
     "lint": "pnpm --dir web lint",

@@ -16,22 +16,9 @@ model or API key: every step is a locator or an assertion, with no
 
 ## Setup
 
-The repository carries the full `e2e init` setup:
-
-```sh
-pnpm exec e2e init --engine mobile --gateway openai-compatible \
-  --endpoint https://freellmapi-production-1175.up.railway.app/v1 \
-  --skills .agents/skills,.claude/skills --mcp .mcp.json --install
-```
-
-That installed:
-
-- `@e2e-dev/mobile` and `e2e` as dev dependencies, plus the agent skill in
-  `.agents/skills/e2e/` (with `.claude/skills/e2e` linked to it).
-- `.mcp.json`, which registers the `e2e` MCP server for agents.
-- The `.e2e/` ignore entries for results, traces, replay cache and reports.
-- `tests/example.e2e.ts`, adapted here to a mobile smoke test instead of the
-  scaffold's web `fetch` example.
+`@e2e-dev/mobile` and `e2e` are dev dependencies. The agent skill lives in
+`.agents/skills/e2e/` (linked from `.claude/skills/e2e`), `.mcp.json` registers
+the `e2e` MCP server, and `.e2e/` holds ignored results, traces and reports.
 
 `e2e.config.ts` targets the package id `app.fivefold.lifts`, pins
 `workers: 1` (the suites share one device) and declares one optional agent
@@ -174,14 +161,6 @@ If the app should be testable by id as well, add Expo UI's `testID` modifier to
 `testTagsAsResourceId` on a root composable. That would also let Maestro target
 those controls by `id`. It is a source change plus a rebuild, so it is not part
 of this suite.
-
-## Maestro
-
-There are no Maestro flows in this repository. Maestro is the flow runner Expo
-documents for E2E, and it would work here, but its YAML has no loops or
-assertions computed in code, which is why the 15-set loop and the counter
-assertions live in TypeScript instead. `e2e` also records nothing in the app
-and needs no separate binary install beyond the npm package.
 
 ## Release regression gates
 

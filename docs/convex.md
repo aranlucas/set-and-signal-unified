@@ -25,8 +25,8 @@ HTTP upload endpoint.
 
 ## Offline behavior and recovery
 
-Active workouts stay local and are keyed by user. Guest, demo, and standalone
-mobile builds retain local persistence and the mobile file mirror. Hosted
+Active workouts stay local and are keyed by user. Guest and demo modes keep
+local persistence. Hosted
 profiles cache the last received snapshot for offline display. Pending edits
 are saved separately before they are transmitted and replayed after reopening.
 This is a durable queue around Convex's in-memory mutation retries, not a
@@ -74,12 +74,7 @@ configuration. Start Go with `CONVEX_URL` set to the matching cloud URL and
 `PUBLIC_URL` matching `AUTH_ISSUER`. The browser learns the URL from its
 authenticated `/api/convex/token` response; it needs no deployment secret.
 
-## Current formats and storage
-
-The API reads and writes training records in the configured Convex deployment.
-Startup does not import SQLite training snapshots. Accounts and credentials
-remain in SQLite; its schema migrations still create and maintain those tables.
-The one-shot Node JSON importer has been removed.
+## Formats
 
 Weekly schedules contain ordered arrays of session objects. Calendar overrides
 contain either `{ "rest": true }` or an explicit `sessions` array, including an
@@ -87,10 +82,6 @@ empty array to clear a day. Plan files use `opengym_plan: 2`. Older string-based
 schedules, version-one plans, and pre-versioned browser user keys are not
 converted. Session cookies must include the current session version; older
 cookies require signing in again.
-
-This code change does not delete stored profiles or backup files. Export current
-Convex profiles through the authenticated read API before changing storage
-backends. Existing SQLite snapshots do not receive edits made in Convex.
 
 ## Verification
 
