@@ -13,6 +13,6 @@ Before adding a script file (`scripts/`, `bin/`, `tools/`, root `*.sh|*.py|*.mjs
 
 Before hand-writing general-purpose code, use a well-maintained library: actively released, widely adopted, typed, and a fit for this stack. Reach for one already in the dependencies first. Write custom code for domain logic and for the glue no library covers. A PR that adds a dependency says why it was picked; a PR that hand-writes something a library covers names the library and why it didn't fit.
 
-- OAuth authorization and consent → @cloudflare/workers-oauth-provider.
+- OAuth authorization and consent → the shared Auth service (Better Auth); this Worker verifies its JWTs with `jose`.
 - MCP transport and tool registration → @modelcontextprotocol/server.
 - Tool inputs and Garmin response validation → zod.

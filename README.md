@@ -34,8 +34,8 @@ Identity and sessions live in SQLite; training records live in Convex. See
 Android app's label. Two older names survive only as identifiers that existing
 installs and data depend on: `fivefold` (the Android package `app.fivefold.lifts`,
 its scheme, workspace and database, and the 5×5 progression policy) and `opengym`
-(`cmd/opengym-api`, `opengym.db`, `opengym_plan`, `gym_state_v1`). Do not rename
-them without a migration.
+(`cmd/opengym-api`, `opengym.db`, `opengym_plan`, `gym_state_v1`, and the OAuth
+scope `workset`). Do not rename them without a migration.
 
 **Status.** Each part has automated tests. The full product path (Go API →
 Garmin connector → watch → recorded FIT back into history) has not been run

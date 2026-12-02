@@ -1,4 +1,8 @@
-# Implementation notes
+# Android implementation notes
+
+Account sign-in, sync and Garmin flows are described in the root
+[architecture](../../../docs/architecture.md#android-sign-in-and-sync). This file
+covers the offline app.
 
 ## Boundaries
 
@@ -34,7 +38,7 @@ Pure commands set/toggle inventory and clamp individual pair steps; stable actio
 
 The result includes the chosen per-side breakdown, loaded total, remainder, below-bar and exact flags, and `below`/`above` options with their own minimum-plate breakdowns. Options are inclusive for an exact target; otherwise they are the nearest reachable totals on each side. Below is null below the bar; above is null beyond inventory capacity. Equal-count combinations use a deterministic tie-break favouring fewer plates of the later denomination. Below-bar guidance keeps the lighter-bar message. Tools expose alternatives without changing planned/logged weight. Active cards subscribe to the specific exercise, unit, inventory and relevant bar primitive; unrelated settings do not invoke them.
 
-Exhaustive small-inventory oracles and legacy compatibility ranges cover correctness. `check-performance.ts` gates a fresh maximum-inventory solve at 2,000 kg (20 pairs of every size) at **p95 CPU < 1 ms** in Node. Render snapshots include a saved plate step and impossible-load tools flow; these are development-machine measurements, with installed-device and 200% font-scale verification still pending.
+Exhaustive small-inventory oracles and legacy compatibility ranges cover correctness. `check-performance.ts` gates a fresh maximum-inventory solve at 2,000 kg (20 pairs of every size) at **p95 CPU < 1 ms** in Node. Render snapshots include a saved plate step and impossible-load tools flow; these are development-machine measurements.
 
 ## Timer rules
 
@@ -46,4 +50,10 @@ Completion advances A/B once. Successful lifts add one configured increment. A f
 
 ## Current limits
 
-Fixed classic A/B program, one weight per exercise per session, standard plate denominations with optional pair inventory, suggested rather than editable/logged warmups, no bodyweight tracking, cloud synchronization, wearables, widgets, arbitrary routine builder, or iOS implementation. JSON restore replaces device data after a native confirmation and validates the complete incoming state first. Export before restoring if you need to retain current data.
+The offline program is the fixed classic A/B; other routines come only from a
+signed-in account and only with strength sets. One weight per exercise per
+session, standard plate denominations with an optional pair inventory, and
+warm-ups that are suggestions rather than logged sets. No bodyweight tracking
+and no iOS build. JSON restore replaces device data after a native confirmation
+and validates the complete incoming state first; export before restoring if you
+need to keep current data.

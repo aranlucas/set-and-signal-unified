@@ -1,20 +1,19 @@
 # Lint policy
 
-Oxforge owns the shared rules and their tests. This repository does not maintain
-local lint-rule implementations or a separate vendor copy.
+Oxforge (`@aranlucas/oxforge`) owns the shared rules and their tests; this
+repository has no local lint-rule implementations.
 
-The strict, type-aware frontend check retains its scope and settings.
-`lint:strict` also runs `lint:policy` across all owned web, backend, and build
-JavaScript and TypeScript. This thin config imports the shared Oxforge rule maps
-so Convex transactions and sequential build scripts keep their existing policy
-without inheriting frontend-only restrictions. Agent assets remain excluded;
-application source and tests are not blanket-excluded.
+`pnpm --dir web lint` runs type-aware Oxlint over `src` and `test` with zero
+warnings allowed, then `lint:policy` (`web/oxlint.policy.config.ts`) over all web,
+Convex and build JavaScript and TypeScript, so Convex functions and build scripts
+get the shared policy without frontend-only rules. Vendored agent skills are
+excluded; application source and tests are not.
 
 ## Documented boundary exceptions
 
-Per-line exceptions retain established contracts where changing a type or adding
+Per-line exceptions keep established contracts where changing a type or adding
 a schema wrapper only to satisfy syntax would be misleading. Consumers still
-validate domain fields. No `any` replacement or fabricated assertion was added.
+validate domain fields.
 
 - `parsePayload`, `payloadMessage`, `parseUser`: arbitrary server/account input
   immediately passes through its Valibot schema; existing normalized error text
@@ -39,10 +38,7 @@ validate domain fields. No `any` replacement or fabricated assertion was added.
 
 ## Test seams
 
-Module replacements were removed. Convex tests inject a disabled real client and
-spy only on instance operations, with explicit credential loading. UI tests use
-real translation and router providers; the start chooser separates its store
-container from a state-driven view. Browser globals use Vitest's scoped global
-stubs and are restored. Existing persistence/concurrency/isolation tests remain.
-
-The application Vitest config explicitly selects `test/**/*.test.*`.
+Tests do not replace modules. Convex tests inject a disabled real client and spy
+only on instance operations. UI tests use real translation and router providers.
+Browser globals use Vitest's scoped stubs and are restored. The web Vitest config
+selects `test/**/*.test.*`.
