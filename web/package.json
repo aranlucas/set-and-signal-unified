@@ -22,7 +22,6 @@
     "convex:check": "tsc --noEmit -p convex/tsconfig.json",
     "typecheck": "pnpm instructions:generate && tsc -b && pnpm convex:check",
     "lint:fix": "oxlint --fix",
-    "format:check": "oxfmt --config oxfmt.config.ts --check",
     "lint:policy": "oxlint --config oxlint.policy.config.ts .",
     "pretest": "pnpm catalog:validate"
   },
