@@ -8,8 +8,7 @@ and the sheets and dialogs that only exist on a device.
 
 The runner is [`e2e`](https://e2e.tester.army) with its
 [`@e2e-dev/mobile`](https://e2e.tester.army/docs/mobile) engine, which is built
-on [agent-device](https://github.com/callstack/agent-device) — the same device
-driver `android-smoke.ts` already used. Tests are TypeScript, use
+on [agent-device](https://github.com/callstack/agent-device). Tests are TypeScript, use
 Playwright-style locators and assertions, and the suite as committed needs no
 model or API key: every step is a locator or an assertion, with no
 `agent.act` / `agent.assert` call.
@@ -127,9 +126,6 @@ The installed-app scenarios are organized into serial groups, a navigation regre
 `tests/e2e/support.ts` holds the shared `tap`, `startWorkout`, `logAllSets`,
 `finishWorkout` and `discardWorkout` helpers. It is not a `.e2e.ts` file, so
 the runner does not collect it.
-
-This now covers every scenario in `android-smoke.ts`. The script
-stays as a smaller agent-device snapshot/click example, not as the test gate.
 
 ## Compose caveats
 
