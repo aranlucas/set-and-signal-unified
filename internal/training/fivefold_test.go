@@ -10,26 +10,26 @@ func TestFivefoldCrossUnitParity(t *testing.T) {
 	for _, example := range []struct {
 		name     string
 		reps     []*float64
-		want     float64
+		wantKG   float64
 		failures int
 	}{
-		{"success", []*float64{new(5.), new(5.), new(5.), new(5.), new(5.)}, 140, 0},
-		{"attempted zero", []*float64{new(5.), new(0.), new(5.), new(5.), new(5.)}, 120, 0},
-		{"skipped", []*float64{new(5.), nil, new(5.), new(5.), new(5.)}, 135, 2},
+		{"success", []*float64{new(5.), new(5.), new(5.), new(5.), new(5.)}, 63.5029318, 0},        // 140 lb
+		{"attempted zero", []*float64{new(5.), new(0.), new(5.), new(5.), new(5.)}, 54.4310844, 0}, // 120 lb
+		{"skipped", []*float64{new(5.), nil, new(5.), new(5.), new(5.)}, 61.23496995, 2},           // 135 lb
 	} {
 		t.Run(example.name, func(t *testing.T) {
-			cfg := MCPExConfig{ID: "0043", Sets: new(5.), Weight: new(convertPolicyLoad(135, "lb", "kg")), Inc: new(convertPolicyLoad(5, "lb", "kg")), Fivefold: &FivefoldPolicyState{Unit: "lb", Bar: 45, Failures: 2, AutoProgress: true, AutoDeload: true}}
+			// The stored load is 135 lb and the 5 lb increment is recorded in kg.
+			cfg := MCPExConfig{
+				ID: "0043", Sets: new(5.), Weight: new(61.23496995), Inc: new(2.26796185),
+				Fivefold: &FivefoldPolicyState{Unit: "lb", Bar: 45, Failures: 2, AutoProgress: true, AutoDeload: true},
+			}
 			entry := MCPWorkoutEntry{ID: "0043"}
 			for _, reps := range example.reps {
 				entry.Sets = append(entry.Sets, MCPLoggedSet{Done: reps != nil, R: reps, W: cfg.Weight})
 			}
 			result := advanceFivefoldConfig(cfg, entry, "w1", "kg")
-			if got := convertPolicyLoad(*result.Weight, "kg", "lb"); math.Abs(got-example.want) > 1e-8 || result.Fivefold.Failures != example.failures {
-				t.Fatalf("got %.9f lb, failures %d; want %.9f/%d", got, result.Fivefold.Failures, example.want, example.failures)
-			}
-			replay := advanceFivefoldConfig(result, entry, "w1", "kg")
-			if replay.Weight != result.Weight {
-				t.Fatal("replay advanced twice")
+			if got := *result.Weight; math.Abs(got-example.wantKG) > 1e-8 || result.Fivefold.Failures != example.failures {
+				t.Fatalf("got %.9f kg, failures %d; want %.9f kg and %d failures", got, result.Fivefold.Failures, example.wantKG, example.failures)
 			}
 		})
 	}

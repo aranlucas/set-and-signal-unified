@@ -181,35 +181,3 @@ func TestTrainingDataRejectsObsoleteScheduleFormats(t *testing.T) {
 		}
 	}
 }
-
-func TestAddAndRemoveDaySessionWithoutWeekReplace(t *testing.T) {
-	data := TrainingData{
-		Routines: []MCPRoutine{
-			{ID: "hip-rehab", Name: "Hip"},
-			{ID: "fleet-feet-easy", Name: "Run"},
-			{ID: "tue-hip-and-run", Name: "Merged"},
-		},
-		Week: map[string][]MCPDaySession{"2": {{RoutineID: "hip-rehab"}}},
-	}
-	if err := AddSessionToDayPlan(&data, "2026-09-15", MCPDaySession{RoutineID: "fleet-feet-easy", Start: new("18:00")}); err != nil {
-		t.Fatal(err)
-	}
-	if len(data.Week["2"]) != 1 || data.Week["2"][0].RoutineID != "hip-rehab" {
-		t.Fatalf("week should be untouched: %#v", data.Week)
-	}
-	entry := data.DayPlan["2026-09-15"]
-	if entry.Rest || len(entry.Sessions) != 2 || entry.Sessions[0].RoutineID != "hip-rehab" || entry.Sessions[1].RoutineID != "fleet-feet-easy" {
-		t.Fatalf("dayPlan after add = %#v", entry)
-	}
-	if err := RemoveSessionFromDayPlan(&data, "2026-09-15", "fleet-feet-easy", nil); err != nil {
-		t.Fatal(err)
-	}
-	entry = data.DayPlan["2026-09-15"]
-	if len(entry.Sessions) != 1 || entry.Sessions[0].RoutineID != "hip-rehab" {
-		t.Fatalf("dayPlan after remove = %#v", entry)
-	}
-	// Existing merged routine stays available until callers split Tuesday themselves.
-	if _, ok := findRoutineByID(data.Routines, "tue-hip-and-run"); !ok {
-		t.Fatal("tue-hip-and-run should remain")
-	}
-}

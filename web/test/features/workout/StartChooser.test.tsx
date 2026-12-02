@@ -37,7 +37,7 @@ it("preserves all planned sessions and completion state after extracting the sta
     { id: "run", name: "Easy run", emoji: "", ex: [] },
   ];
   appState.dayPlan[todayISO()] = {
-    sessions: [{ routineId: "rehab" }, { routineId: "run", start: "18:00" }],
+    sessions: [{ routineId: "rehab" }, { routineId: "run", start: "18:00", label: "Three miles" }],
   };
   appState.workouts = [
     {
@@ -68,7 +68,7 @@ it("preserves all planned sessions and completion state after extracting the sta
 
   expect(markup).toContain("today is Rehab, Easy run");
   expect(markup).toContain("Done");
-  expect(markup).toContain("18:00");
+  expect(markup).toContain("18:00 · Three miles");
   expect(markup).toContain('aria-label="Start Easy run"');
   expect(markup).not.toContain('aria-label="Start Rehab"');
   expect(markup).not.toContain("Other routines");

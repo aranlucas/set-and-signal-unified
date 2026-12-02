@@ -227,20 +227,22 @@ export function useMaterialColors(): MaterialColors {
   return materialColors;
 }
 
-export function useNativeState<T>(initial: T): NativeState<T> {
-  return useState<NativeState<T>>(() => {
-    let value = initial;
+function createNativeState<T>(initial: T): NativeState<T> {
+  let value = initial;
 
-    return {
-      get: () => value,
-      set: (next) => {
-        value = next;
-      },
-      get value() {
-        return value;
-      },
-    };
-  })[0];
+  return {
+    get: () => value,
+    set: (next) => {
+      value = next;
+    },
+    get value() {
+      return value;
+    },
+  };
+}
+
+export function useNativeState<T>(initial: T): NativeState<T> {
+  return useState(() => createNativeState(initial))[0];
 }
 
 export function SnackbarHost({ ref, ...props }: SnackbarHostProps) {

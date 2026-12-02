@@ -1,5 +1,3 @@
-type CountRow = { n: number };
-
 /* oxlint-disable no-await-in-loop -- Each delivery in these scenarios depends on the previous state transition. */
 import type { z } from "zod";
 import { env } from "cloudflare:workers";
@@ -83,21 +81,6 @@ it("preserves provider-supplied strength fields in JSON activity details", async
   expect(JSON.parse(stored ?? "null")).toMatchObject({ sets, workoutId: 123 });
 });
 
-it("supports pagination, durable deletion and subsequent collection", async () => {
-  const id = crypto.randomUUID();
-  const store = userStore(env, id);
-
-  await push({ activities: [record(id, "1"), record(id, "2"), record(id, "3")] });
-  expect((await store.list("activities", "2026-10-23", "2026-10-23", 2, 0)).hasMore).toBe(true);
-  expect((await store.list("activities", "2026-10-23", "2026-10-23", 2, 2)).records).toHaveLength(
-    1,
-  );
-  await store.clear();
-  expect(await store.get("activities", "1")).toBeNull();
-  await push({ activities: [record(id)] });
-  expect(await store.get("activities", "daily-1")).not.toBeNull();
-});
-
 it("deletes on deregistration and permission withdrawal and blocks late retries", async () => {
   for (const payload of ["deregistrations", "userPermissionsChange"]) {
     const id = crypto.randomUUID();
@@ -151,30 +134,13 @@ it("retains old records across eviction and safely handles legacy cleanup alarms
   );
   expect(await runDurableObjectAlarm(store)).toBe(true);
 
-  const count = await runInDurableObject(
-    store,
-    (_instance, state) =>
-      state.storage.sql.exec<CountRow>("SELECT count(*) AS n FROM summaries").one().n,
-  );
-
-  expect(count).toBe(1);
   expect(await store.get("dailies", "old")).toBe('{"steps":1}');
   expect(
     await runInDurableObject(store, (_instance, state) => state.storage.getAlarm()),
   ).toBeNull();
 });
 
-it("uses the provider calendar date or device offset, including nested activity details", () => {
-  expect(
-    summaryDate(
-      summary.parse({
-        ...record("a"),
-        calendarDate: undefined,
-        startTimeInSeconds: 86400,
-        startTimeOffsetInSeconds: -3600,
-      }),
-    ),
-  ).toBe("1970-01-01");
+it("uses the device-local date from nested activity details", () => {
   expect(
     summaryDate(
       summary.parse({

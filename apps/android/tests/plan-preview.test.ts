@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planPreview } from "../src/domain/plan-preview";
-import { initialState, maxWeight, nextPlan, type Exercise } from "../src/domain/workout";
+import { initialState, maxWeight, type Exercise } from "../src/domain/workout";
 
 const settings = initialState("kg").settings;
 
@@ -15,10 +15,7 @@ const completed: Exercise = {
 describe("next-load explanations", () => {
   it("previews the exact increased load that saving applies", () => {
     const preview = planPreview(plan, completed, settings);
-    expect(preview).toEqual({
-      plan: nextPlan(plan, completed, settings),
-      reason: "All reps completed",
-    });
+    expect(preview.reason).toBe("All reps completed");
     expect(preview.plan.weight).toBe(62.5);
   });
 

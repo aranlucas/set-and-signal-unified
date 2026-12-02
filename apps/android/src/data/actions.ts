@@ -1,5 +1,4 @@
 import { readHostedDraft } from "./cloud";
-import type { PlateInventory } from "../domain/plates";
 import * as Haptics from "expo-haptics";
 import * as commands from "../domain/commands";
 import {
@@ -156,9 +155,6 @@ export async function readBackup() {
     return null;
   }
 }
-
-export const setPlateInventory = (plates: PlateInventory | null) =>
-  commit((state) => commands.setPlateInventory(state, plates));
 
 export const countMyPlates = (enabled: boolean) =>
   commit((state) => commands.countMyPlates(state, enabled));

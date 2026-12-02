@@ -76,12 +76,14 @@ function AppShell() {
   const [historyKind, setHistoryKind] = useState<"All" | WorkoutKind>("All");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [undo, setUndo] = useState<UndoSet | null>(null);
-  const pendingUiAction = useRef(Promise.resolve());
+  const pendingUiAction = useRef<Promise<void> | null>(null);
 
   const scheduleUiAction = (action: () => Promise<void>) => {
-    pendingUiAction.current = pendingUiAction.current.then(action).catch(() => {
-      notify("Couldn't complete that action.");
-    });
+    pendingUiAction.current = (pendingUiAction.current ?? Promise.resolve())
+      .then(action)
+      .catch(() => {
+        notify("Couldn't complete that action.");
+      });
   };
 
   const onBack = useEffectEvent(() => {

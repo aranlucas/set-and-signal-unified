@@ -1,3 +1,4 @@
+import type { WorkoutKind } from "../domain/workout";
 import BackIcon from "@expo/material-symbols/arrow_back.xml";
 import {
   Button,
@@ -55,13 +56,7 @@ export function AppBar({
     >
       <TopAppBar.Title>
         <Text style={{ typography: "titleLarge", fontWeight: "600" }}>
-          {selected
-            ? "Details"
-            : tab === "Train"
-              ? active
-                ? `Workout ${active.kind}`
-                : "Set & Signal"
-              : tab}
+          {workoutBarTitle(tab, !!selected, active?.kind)}
         </Text>
       </TopAppBar.Title>
       {selected ? (
@@ -107,4 +102,16 @@ export function AppBar({
       ) : null}
     </TopAppBar>
   );
+}
+
+function workoutBarTitle(tab: Tab, selected: boolean, kind?: WorkoutKind) {
+  if (selected) {
+    return "Details";
+  }
+
+  if (tab !== "Train") {
+    return tab;
+  }
+
+  return kind ? `Workout ${kind}` : "Set & Signal";
 }

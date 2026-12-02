@@ -18,7 +18,6 @@ describe("Header", () => {
       </Header>,
     );
 
-    expect(markup).toContain('data-slot="header"');
     expect(markup).toContain("<h1");
     expect(markup).toContain("Progress and history");
     expect(markup).toContain("History</button>");
@@ -28,13 +27,12 @@ describe("Header", () => {
 
   it("separates visual variant from heading semantics", () => {
     const markup = renderToStaticMarkup(
-      <Header variant="h2" headingTagOverride="h3" className="mb-2">
+      <Header variant="h2" headingTagOverride="h3">
         Routines
       </Header>,
     );
 
     expect(markup).toContain("<h3");
-    expect(markup).toContain("text-sm");
-    expect(markup).toContain("mb-2");
+    expect(markup).toContain("Routines</h3>");
   });
 });

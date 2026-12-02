@@ -1,6 +1,6 @@
-# Set & Signal product context
+# Set & Signal product
 
-## One-line promise
+## Promise
 
 Set & Signal turns a saved training plan into the next clear action, then keeps
 the record honest when the workout is complete.
@@ -8,64 +8,61 @@ the record honest when the workout is complete.
 ## Who it is for
 
 People who train consistently enough to have a plan but do not want their
-training log to become a second job. The primary context is a phone on the gym
-floor; the secondary context is a desktop where a plan, history, or export is
-being edited.
+training log to become a second job. The main context is a phone on the gym
+floor; the second is a desktop where a plan, history or export is edited.
 
-## Core loop
+## Surfaces
 
-1. Open Home and see today’s scheduled routine, the week strip, and current
-   progress.
-2. Start or resume the workout; log sets, rest, notes, and optional bodyweight.
-3. Finish the session; the next working weights and history update from the
-   saved record.
-4. Return to Plan, Stats, History, Library, or Settings when a deeper edit is
-   needed.
+- **Web** (`web/`): the full planner and log. Home shows today's routine, the
+  week and progress; start or resume a workout, log sets, rest, notes and
+  bodyweight; finish and see the next working weights.
+- **Android** (`apps/android`): a focused 5×5 recorder (A: squat, bench, row;
+  B: squat, overhead press, deadlift 1×5) that works offline with no account.
+  Signed in, it also records strength routines planned on the web and syncs
+  history. The native recorder handles strength sets only; timed and cardio
+  sessions stay on the web.
+- **Garmin**: send a reviewed workout to a Garmin calendar, review recorded
+  activities and bring their sets into history. The connector in `apps/garmin`
+  also serves assistants directly.
+- **Assistants**: an OAuth 2.1 + PKCE protected MCP endpoint with typed read and
+  write tools and revision-checked program previews.
 
-The routes, sheets, API payloads, and persisted state for this loop are stable.
-The Set & Signal release changes the name and visual language, not the loop.
-
-## Capability map
+## Capabilities (web)
 
 - **Plan:** routines, weekly assignments, day overrides, curated starting plans,
-  and import/export.
+  import/export, and [planning for equipment and time](session-planning.md).
 - **Workout:** check-in, working sets, warm-ups, rest timer, notes, progression,
-  and resume after reload.
+  resume after reload.
 - **Record:** history, estimated 1RM, adherence, streaks, recovery, bodyweight,
-  and measurements.
-- **Library:** searchable exercise catalogue, exercise details, custom exercises,
-  and add-to-plan flow.
-- **Account:** guest/local mode, WebAuthn, OIDC providers, profile sync, push,
-  backup, language, units, theme, and mobile reminders.
-- **Agents:** OAuth 2.1 + PKCE protected MCP tools with revision-checked program
-  previews and typed read/write operations.
+  measurements.
+- **Library:** searchable exercise catalogue, details, custom exercises,
+  add-to-plan.
+- **Account:** guest mode, passkeys, OIDC providers, sync, Web Push reminders,
+  backup, language, units, theme.
 
-## Public identity
+## Android principles
 
-The product is **Set & Signal**. The visual world is **Working Proof**: warm paper,
-near-black ink, vermilion action, registry-blue progress, and editorial proof
-rules. Home uses **Press Signatures**—three horizontal records for session,
-recovery, and weekly progress—with a single overprinted resume action.
+- The next workout, current load and set counters come first.
+- Corrections are explicit and recoverable: Undo, a rep editor, zero versus
+  skipped.
+- Workout data survives interruption, restart and app updates.
+- Use Expo UI (Jetpack Compose, Material 3) controls; prefer Expo libraries for
+  platform features. Behaviour is verified in the installed app, not only in unit
+  tests.
 
-The mark is a registration rail with three signal cuts. It is deliberately not a
-dumbbell, barbell, or mascot. The full system is documented in
-[the design guide](design.md).
+## Privacy
 
-## Privacy posture
+Guest and offline Android data stays on the device. Self-hosted accounts live in
+the operator's SQLite volume and Convex project. OAuth providers, Web Push, MCP
+and Garmin are opt-in. OpenRouter suggestions are opt-in and send selected
+prompts to that provider; the server is fully useful without an OpenRouter key.
 
-Guest and mobile training data stays on-device. Self-hosted accounts live in the
-operator’s SQLite volume. OAuth, Web Push, and MCP are opt-in deployment features.
-OpenRouter suggestions are opt-in and send selected prompts to that provider;
-the server remains fully useful without an OpenRouter key.
+Exercise media is served from a pinned CDN copy rather than bundled, which keeps
+the upstream media terms visible in [NOTICE.md](../NOTICE.md).
 
-Exercise media is served from a pinned CDN copy rather than bundled in the public
-source snapshot. This keeps the repository small and makes the upstream visual
-media terms visible in [NOTICE.md](../NOTICE.md).
+## Identity
 
-## Compatibility boundary
-
-The public Go import path is `github.com/aranlucas/set-and-signal`. The rebrand
-keeps the runtime identifiers `opengym-api`,
-`opengym.db`, `gym_state_v1`, `opengym_plan`, `workset-state.json`,
-`ch.duarte-santos.opengym2`, and the OAuth `workset` scope. Those identifiers
-protect existing installations and data; they are not public product copy.
+The visual world for the web app is **Working Proof**: warm paper, near-black
+ink, vermilion action, registry-blue progress. See [design.md](design.md). The
+Android app uses a green seeded Material 3 palette; see
+[apps/android/DESIGN.md](../apps/android/DESIGN.md).

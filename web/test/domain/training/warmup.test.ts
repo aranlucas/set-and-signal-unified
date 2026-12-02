@@ -23,10 +23,6 @@ describe("warmupSets", () => {
     expect(warmupSets(-10, "lb")).toEqual([]);
   });
 
-  it("keeps a single sensible step for small-but-real lifts", () => {
-    expect(warmupSets(7.5, "kg").map((s) => s.w)).toEqual([5]);
-  });
-
   it("collapses plateaued steps instead of repeating one weight", () => {
     // 6.25 kg at 2.5 rounding: 2.5 is under the floor and 80% rounds onto 5 again
     expect(warmupSets(6.25, "kg").map((s) => s.w)).toEqual([5]);

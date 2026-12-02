@@ -2,17 +2,17 @@
 
 ## Ownership
 
-| Data                                                    | Authoritative storage                        | Access pattern                                                      |
-| ------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| Accounts, credentials, OAuth, push subscriptions        | SQLite tables                                | Keyed lookups and transactional changes                             |
-| Saved plans, completed workouts, measurements, settings | Convex owner-scoped records                  | Reactive browser reads; atomic record mutations; typed Go mutations |
-| Active workout                                          | Device-local application state               | Frequent set edits; resume after reload                             |
-| Guest data                                              | Browser localStorage                         | Local persistence                                                   |
-| Standalone mobile data                                  | Local state plus `workset-state.json` mirror | Offline use, restore after WebView storage eviction                 |
+| Data                                                    | Authoritative storage           | Access pattern                                                      |
+| ------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------- |
+| Accounts, credentials, OAuth, push subscriptions        | SQLite tables                   | Keyed lookups and transactional changes                             |
+| Saved plans, completed workouts, measurements, settings | Convex owner-scoped records     | Reactive browser reads; atomic record mutations; typed Go mutations |
+| Active workout                                          | Device-local application state  | Frequent set edits; resume after reload                             |
+| Guest data                                              | Browser localStorage            | Local persistence                                                   |
+| Android 5×5 log and active session                      | `fivefold.db` on the phone      | Each edit saved before the UI acknowledges it                       |
+| Garmin summaries, FIT files, delivery state             | Garmin connector Durable Object | Current permission checks; disconnect and delete purge it           |
 
-The hosted API requires a configured Convex deployment. SQLite retains identity
-and integration data. Existing SQLite training snapshots are not imported at
-startup, and the Node JSON importer has been removed.
+The hosted API requires a configured Convex deployment. SQLite holds identity
+and integration data only; it does not import or mirror training records.
 
 ## Training contracts
 
@@ -45,12 +45,30 @@ atomically. Replaying the same value succeeds; stale competing edits produce a
 conflict and retain the local pending queue for review or recovery. Go service
 identities use a bounded compare-and-swap retry against a server-owned revision.
 The authenticated `GET /api/data` endpoint returns snapshots for exports and
-integrations. The former whole-profile upload endpoint is removed.
+integrations. There is no whole-profile upload endpoint.
 
 Hosted caches, pending edits, and active workouts are isolated by account.
-Guest and mobile persistence remain local. The application reads the current
-versioned user storage key directly and does not move pre-versioned keys.
-See [Convex setup and storage](convex.md) for deployment and recovery details.
+Guest persistence stays local. The application reads the current versioned user
+storage key directly and does not move pre-versioned keys. See
+[Convex setup and storage](convex.md) for deployment and recovery details.
+
+## Rules shared by web, Android and Garmin
+
+- Sync by source identity `(provider, sourceId)` and operation ID, never by date:
+  two sessions on one day are normal. A replayed completion cannot append a
+  workout, alternate A/B again, or progress twice.
+- Each set keeps whether it was completed, attempted (zero reps counts) or
+  skipped, with its recorded reps and load as `{ value, unit }`. Missing values
+  stay missing. History keeps original units and precision; rounding happens only
+  for display and future prescriptions.
+- The Fivefold 5×5 policy keeps its own rules (deload after three fully
+  attempted misses, 10% floored to the increment and bar) beside the web
+  policies (linear, Greyskull, double, time, off). Deleting history never replays
+  progression.
+- A Garmin activity is its own record until the user links it. Time and sport
+  can suggest a match, but neither a schedule nor a timestamp proves a workout
+  was done. Missing wearable data is not zero, and wearable data never changes
+  training weights.
 
 ## SQLite operation
 
@@ -59,6 +77,5 @@ tables. They remain part of application startup. The database uses WAL and a
 busy timeout so readers can proceed during writes. Store tests use SQLite as a
 local training repository to exercise atomic mutations without cloud access.
 
-Stored backup files and profiles are not deleted by the compatibility cleanup.
-Changing code or storage configuration does not restore edits from another
-backend; export current data before changing storage authority.
+Export current data before changing storage authority; edits made in one
+backend are not copied to another.

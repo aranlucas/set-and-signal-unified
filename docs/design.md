@@ -76,12 +76,9 @@ not hide the control behind animation.
 
 ## Compatibility boundary
 
-The public identity is Set & Signal, and the Go module follows the public source
-repository at `github.com/aranlucas/set-and-signal`. The following runtime
-identifiers remain unchanged on purpose: binary `opengym-api`; database `opengym.db`; browser key `gym_state_v1`; export key
-`opengym_plan`; mobile file `workset-state.json`; native app id
-`ch.duarte-santos.opengym2`; and the OAuth scope `workset`. Do not rename these
-without a compatible data and deployment migration.
+Legacy identifiers such as `opengym-api`, `opengym.db`, `gym_state_v1`,
+`opengym_plan` and the OAuth scope `workset` stay unchanged; the full list is in
+the root [README](../README.md). They are not product copy.
 
 ## Implementation notes
 
@@ -90,9 +87,8 @@ Theme tokens live in `web/src/app/index.css`; use semantic classes (`bg-card`,
 Exercise media resolves from the pinned dataset CDN by default because the
 upstream visual files have separate terms; see [NOTICE.md](../NOTICE.md).
 
-The approved composition reference is kept out of the source release as a
-design artifact. The implementation contract is this document and the body
-comment in `web/index.html`.
+The implementation contract is this document and the body comment in
+`web/index.html`.
 
 ## Saving and account context
 

@@ -1,6 +1,6 @@
 # Garmin MCP
 
-> This connector is also the Garmin module inside the unified Set & Signal product. Product users connect in Android/web settings; the Go API owns the scoped grant and consumes this module internally. See the [integration and rollout guide](../../docs/consolidation/implementation.md).
+> This connector is also the Garmin module of [Set & Signal](../../README.md). Product users connect in Android or web settings; the Go API holds a scoped grant and calls this connector. See [docs/architecture.md](../../docs/architecture.md#garmin).
 
 One Garmin connector using the shared [Auth service](https://auth.aranlucas.workers.dev). Sign into Auth and link Garmin; no Personal API key is accepted or required.
 
@@ -133,4 +133,10 @@ The isolated production delivery test is also opt-in:
 GARMIN_E2E_PUSH_SECRET_FILE=/private/path/push-secrets.json pnpm exec vitest run --project push-live
 ```
 
-Its private JSON file contains the configured `GARMIN_PUSH_TOKEN`. The test submits a synthetic Garmin user ID, checks authenticated delivery and duplicate acceptance, rejects invalid delivery, and purges that isolated store in a `finally` block. It never uses the signed-in account's ID. See [verification evidence and limits](docs/verification.md).
+Its private JSON file contains the configured `GARMIN_PUSH_TOKEN`. The test submits a synthetic Garmin user ID, checks authenticated delivery and duplicate acceptance, rejects invalid delivery, and purges that isolated store in a `finally` block. It never uses the signed-in account's ID.
+
+Live status: the `exchange-live` and `push-live` checks have passed against production, and the shared Auth → Garmin consent flow has been completed with a real account. No device-originated summary delivery or physical watch download has been observed yet.
+
+## Generated Garmin API schemas
+
+Response schemas are generated from the checked-in OpenAPI snapshot `docs/garmin-personal-openapi.json` by `@hey-api/openapi-ts` with its Zod plugin. Run `pnpm run generate:api`; CI fails if the generated files in `src/garmin-api` differ. The generator is its own `codegen` workspace because it needs TypeScript 6's compiler API. JSON `int64` fields stay safe JavaScript integers (out-of-range values fail validation), objects keep undocumented Garmin fields, and dates stay strings.

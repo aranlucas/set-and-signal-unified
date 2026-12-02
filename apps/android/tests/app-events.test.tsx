@@ -1,7 +1,6 @@
 import { defaultPlateInventory } from "../src/domain/plates";
 import { configureTestNativeServices, nativeCalls } from "./support/native";
 import { BackHandler } from "react-native";
-import * as native from "react-native";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "../app";
 import { ToolsSheet } from "../src/components/sheets";
@@ -14,7 +13,6 @@ import { setNotes } from "../src/domain/commands";
 import { finishSession, initialState, logSet, startSession } from "../src/domain/workout";
 import { NOW } from "./support/fixture";
 import { resetStorage, savedState } from "./support/storage";
-import { runSequentially } from "./support/sequential";
 import {
   act,
   cleanup,
@@ -139,75 +137,6 @@ it.each([
   }
 });
 
-it.each([1, 2])("aligns plate count slots for 0–20 pairs at %ix font scale", async (fontScale) => {
-  vi.spyOn(native, "useWindowDimensions").mockReturnValue({
-    ...native.useWindowDimensions(),
-    fontScale,
-  });
-  const state = savedState();
-  const plates = defaultPlateInventory();
-  plates.kg = [0, 1, 4, 9, 10, 19, 20];
-  resetStorage({ ...state, settings: { ...state.settings, plates } });
-  retry();
-  renderer = render(<App />);
-  act(() => hostCallback(host("NavigationBarItem", "Settings"), "onClick")());
-
-  await runSequentially(["Weights & equipment", "Plates"], (label) => {
-    const row = currentRenderer().container.queryAll(
-      (node) => node.type === "ListItem" && text(node).startsWith(label),
-    )[0];
-
-    act(() => modifierAction(row, "clickable", 0)());
-  });
-
-  const slots = currentRenderer().container.queryAll(
-    (node) =>
-      node.type === "Column" && node.children.length === 1 && /^\d+ pairs?$/.test(text(node)),
-  );
-
-  expect(slots.map(text)).toEqual([
-    "0 pairs",
-    "1 pair",
-    "4 pairs",
-    "9 pairs",
-    "10 pairs",
-    "19 pairs",
-    "20 pairs",
-  ]);
-
-  for (const slot of slots) {
-    expect(hostProps(slot).modifiers).toContainEqual({
-      name: "width",
-      args: [72 * fontScale],
-    });
-    expect(hostProps(slot).horizontalAlignment).toBe("center");
-  }
-
-  const buttons = currentRenderer().container.queryAll(
-    (node) =>
-      node.type === "FilledTonalButton" &&
-      Boolean(hostProps(node).modifiers?.some((entry) => entry.name === "semantics")),
-  );
-
-  expect(buttons).toHaveLength(14);
-
-  for (const button of buttons) {
-    expect(hostProps(button).modifiers).toContainEqual({
-      name: "defaultMinSize",
-      args: [{ minWidth: 48, minHeight: 48 }],
-    });
-  }
-
-  expect(hostProps(buttons[0]).modifiers).toContainEqual({
-    name: "semantics",
-    args: [{ contentDescription: "Remove a pair of 25 kg plates" }],
-  });
-  expect(hostProps(buttons[1]).modifiers).toContainEqual({
-    name: "semantics",
-    args: [{ contentDescription: "Add a pair of 25 kg plates" }],
-  });
-});
-
 it("keeps one Android Back registration while reading the latest dialog, details and tab", () => {
   const registration = vi.spyOn(BackHandler, "addEventListener");
   renderer = render(<App />);
@@ -318,17 +247,4 @@ it("preserves note expansion across discard and a subsequent workout", () => {
   press("Start workout B");
   expect(host("OutlinedTextField")).toBeDefined();
   expect(savedState().active?.notes).toBe("");
-});
-
-it("commits a supplied inventory through the stable action without changing workout data", () => {
-  const before = savedState();
-  const plates = defaultPlateInventory();
-  plates.kg[6] = 0;
-  act(() => {
-    expect(actions.setPlateInventory(plates)).toBe(true);
-  });
-  expect(savedState()).toEqual({
-    ...before,
-    settings: { ...before.settings, plates },
-  });
 });

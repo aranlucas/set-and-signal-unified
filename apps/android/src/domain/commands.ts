@@ -100,7 +100,7 @@ export function undoLoggedSet(state: AppState, undo: UndoSet, now: number): AppS
     : state;
 }
 
-export function setPlateInventory(state: AppState, plates: PlateInventory | null): AppState {
+function setPlateInventory(state: AppState, plates: PlateInventory | null): AppState {
   return state.settings.plates === plates ? state : updateSettings(state, { plates });
 }
 

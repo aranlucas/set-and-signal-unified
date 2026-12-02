@@ -1,14 +1,11 @@
 package httpapi
 
 import (
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/aranlucas/set-and-signal-unified/internal/training"
 )
 
 // post is a thin JSON POST helper for granular routes.
@@ -158,6 +155,7 @@ func TestRoutineDeletePrunesWeekAndDayPlan(t *testing.T) {
 		"dayPlan": map[string]any{
 			"2026-08-24": map[string]any{"sessions": []any{map[string]any{"routineId": "gone"}}},
 			"2026-08-25": map[string]any{"rest": true},
+			"2026-08-26": map[string]any{"sessions": []any{}},
 		},
 	}
 	raw, _ := json.Marshal(seed)
@@ -182,12 +180,16 @@ func TestRoutineDeletePrunesWeekAndDayPlan(t *testing.T) {
 		t.Fatalf("week = %v", week)
 	}
 	dp, _ := st["dayPlan"].(map[string]any)
-	if len(dp) != 1 {
+	if len(dp) != 2 {
 		t.Fatalf("dayPlan = %v", dp)
 	}
 	restEntry, _ := dp["2026-08-25"].(map[string]any)
 	if restEntry["rest"] != true {
 		t.Fatalf("dayPlan = %v", dp)
+	}
+	emptyEntry, _ := dp["2026-08-26"].(map[string]any)
+	if sessions, ok := emptyEntry["sessions"].([]any); !ok || len(sessions) != 0 {
+		t.Fatalf("explicit empty day override changed: %v", dp)
 	}
 }
 
@@ -530,22 +532,5 @@ func TestSetProgramBatch(t *testing.T) {
 	st = e.getState("cookie")
 	if len(st["routines"].([]any)) != 3 {
 		t.Fatalf("after merge = %v", st["routines"])
-	}
-}
-
-func TestDeletingRoutinePreservesEmptyDayOverride(t *testing.T) {
-	st, err := decodeStateDocument(jsontext.Value(`{"dayPlan":{"2026-09-15":{"sessions":[]}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := pruneRoutineFromSchedule(st, "unrelated"); err != nil {
-		t.Fatal(err)
-	}
-	plan, err := training.DecodeDayPlanMap(st["dayPlan"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := plan["2026-09-15"]; !ok {
-		t.Fatal("routine deletion removed explicit empty day")
 	}
 }

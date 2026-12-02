@@ -17,3 +17,15 @@ Before hand-writing general-purpose code, use a well-maintained library: activel
 - Web forms and runtime validation → React Hook Form and `valibot` using the existing resolver integration.
 - Go HTTP routing → `github.com/go-chi/chi/v5`.
 - Passkey authentication → `github.com/go-webauthn/webauthn` and `@simplewebauthn/browser`.
+
+## Tests
+
+Before adding a test, identify the behavior it protects, a credible mistake it
+would catch, and an expected result justified independently of the implementation.
+Prefer small, fast, reliable tests with failures that identify the broken behavior.
+Use integration or end-to-end tests for interactions that isolated tests cannot establish.
+
+Protect observable contracts. Keep implementation details out of assertions and
+avoid reproducing implementation logic in assertions or mocks. Treat temporary
+development scaffolding as disposable and keep checks that will remain useful
+after a refactor. Never delete or weaken a failing test to make the suite pass.

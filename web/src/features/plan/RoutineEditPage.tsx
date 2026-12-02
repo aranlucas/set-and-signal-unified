@@ -18,16 +18,7 @@ import Icon from "@/shared/components/Icon";
 import { SpaceBetween } from "@/shared/components/SpaceBetween";
 import { glyphOf } from "@/domain/exercises/glyphs";
 import { Button } from "@/shared/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/shared/ui/alert-dialog";
+import { DeleteConfirmation, type Confirmation } from "@/shared/components/DeleteConfirmation";
 import { Input } from "@/shared/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 import { SelectRow } from "@/shared/components/SelectRow";
@@ -65,8 +56,6 @@ type EditSheet =
       onDone?: (exercise: SheetEx | null) => void;
       prefillName?: string;
     };
-
-type Confirmation = { title: string; message: string; onConfirm: () => void };
 
 export default function RoutineEdit() {
   const { t } = useTranslation();
@@ -181,6 +170,10 @@ export default function RoutineEdit() {
             {...register("name")}
             onBlur={() => void handleSubmit(saveName)()}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) {
+                return;
+              }
+
               if (event.key === "Enter") {
                 event.preventDefault();
                 event.currentTarget.blur();
@@ -349,34 +342,7 @@ export default function RoutineEdit() {
         closeSheet={closeSheet}
         setConfirmation={setConfirmation}
       />
-      <AlertDialog
-        open={confirmation !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setConfirmation(null);
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirmation?.title}</AlertDialogTitle>
-            <AlertDialogDescription>{confirmation?.message}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel", "Cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                const onConfirm = confirmation?.onConfirm;
-                setConfirmation(null);
-                onConfirm?.();
-              }}
-            >
-              {t("common.delete", "Delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteConfirmation confirmation={confirmation} onClose={() => setConfirmation(null)} />
     </div>
   );
 }

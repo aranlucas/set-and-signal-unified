@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { Webhook } from "standardwebhooks";
 import { z } from "zod";
-import { MAX_EVENT_BYTES, postWebhook, verifyCallback } from "../src/events/webhook";
+import { postWebhook, verifyCallback } from "../src/events/webhook";
 
 const secret = `whsec_${Buffer.alloc(32, 5).toString("base64")}`;
 
@@ -42,7 +42,7 @@ it("enforces the complete UTF-8 body limit before any callback request", () => {
   vi.stubGlobal("fetch", receiver);
   // Each character has three UTF-8 bytes, so a character-count limit would be unsafe.
   expect(() =>
-    postWebhook(callback, "evt-1", "sub-1", [secret], "界".repeat(Math.ceil(MAX_EVENT_BYTES / 3))),
+    postWebhook(callback, "evt-1", "sub-1", [secret], "界".repeat(Math.ceil((256 * 1024) / 3))),
   ).toThrow("256 KiB");
   expect(receiver).not.toHaveBeenCalled();
 });

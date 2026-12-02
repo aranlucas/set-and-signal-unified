@@ -8,36 +8,40 @@ and the sheets and dialogs that only exist on a device.
 
 The runner is [`e2e`](https://e2e.tester.army) with its
 [`@e2e-dev/mobile`](https://e2e.tester.army/docs/mobile) engine, which is built
-on [agent-device](https://github.com/callstack/agent-device) — the same device
-driver `android-smoke.ts` already used. Tests are TypeScript, use
+on [agent-device](https://github.com/callstack/agent-device). Tests are TypeScript, use
 Playwright-style locators and assertions, and the suite as committed needs no
 model or API key: every step is a locator or an assertion, with no
 `agent.act` / `agent.assert` call.
 
 ## Setup
 
-The repository carries the full `e2e init` setup:
-
-```sh
-pnpm exec e2e init --engine mobile --gateway openai-compatible \
-  --endpoint https://freellmapi-production-1175.up.railway.app/v1 \
-  --skills .agents/skills,.claude/skills --mcp .mcp.json --install
-```
-
-That installed:
-
-- `@e2e-dev/mobile` and `e2e` as dev dependencies, plus the agent skill in
-  `.agents/skills/e2e/` (with `.claude/skills/e2e` linked to it).
-- `.mcp.json`, which registers the `e2e` MCP server for agents.
-- The `.e2e/` ignore entries for results, traces, replay cache and reports.
-- `tests/example.e2e.ts`, adapted here to a mobile smoke test instead of the
-  scaffold's web `fetch` example.
+`@e2e-dev/mobile` and `e2e` are dev dependencies. The agent skill lives in
+`.agents/skills/e2e/` (linked from `.claude/skills/e2e`), `.mcp.json` registers
+the `e2e` MCP server, and `.e2e/` holds ignored results, traces and reports.
 
 `e2e.config.ts` targets the package id `app.fivefold.lifts`, pins
 `workers: 1` (the suites share one device) and declares one optional agent
 model. It does not start Metro or a web server.
 
 ## Run
+
+To reproduce the reliability job locally, use a disposable API 36 Google APIs
+Pixel 7 emulator, JDK 17 and the workspace's locked dependencies. From the
+repository root, with that emulator selected by `ANDROID_SERIAL`, run:
+
+```sh
+pnpm install --frozen-lockfile
+cd apps/android
+pnpm exec expo prebuild --platform android --no-install
+abi="$(adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')"
+(cd android && ./gradlew :app:assembleRelease "-PreactNativeArchitectures=$abi" --build-cache)
+adb -s "$ANDROID_SERIAL" install -r android/app/build/outputs/apk/release/app-release.apk
+E2E_DEVICE="$ANDROID_SERIAL" E2E_TELEMETRY_DISABLED=1 pnpm exec e2e run tests/e2e/offline-session.e2e.ts --target android
+```
+
+The hosted emulator uses `x86_64`. An Apple Silicon emulator uses
+`arm64-v8a`. Each build assembles the release variant. Gradle can reuse task
+outputs whose declared inputs match. The installed-app test runs every time.
 
 ```sh
 pnpm run build:apk                    # or build and install however you prefer
@@ -123,9 +127,6 @@ The installed-app scenarios are organized into serial groups, a navigation regre
 `finishWorkout` and `discardWorkout` helpers. It is not a `.e2e.ts` file, so
 the runner does not collect it.
 
-This now covers every scenario in `android-smoke.ts`. The script
-stays as a smaller agent-device snapshot/click example, not as the test gate.
-
 ## Compose caveats
 
 Expo UI renders a control's label and its clickable region as two nodes: a
@@ -156,14 +157,6 @@ If the app should be testable by id as well, add Expo UI's `testID` modifier to
 `testTagsAsResourceId` on a root composable. That would also let Maestro target
 those controls by `id`. It is a source change plus a rebuild, so it is not part
 of this suite.
-
-## Maestro
-
-There are no Maestro flows in this repository. Maestro is the flow runner Expo
-documents for E2E, and it would work here, but its YAML has no loops or
-assertions computed in code, which is why the 15-set loop and the counter
-assertions live in TypeScript instead. `e2e` also records nothing in the app
-and needs no separate binary install beyond the npm package.
 
 ## Release regression gates
 

@@ -1,4 +1,5 @@
-import { loadPlates, type PlateOption } from "../domain/plates";
+import type { Unit } from "@set-and-signal/training/fivefold";
+import { type PlateResult, loadPlates, type PlateOption } from "../domain/plates";
 import { useAppState } from "../data/store";
 import { useState } from "react";
 import {
@@ -213,81 +214,130 @@ export function ToolsSheet({ lift, onDismiss }: ToolsSheetProps) {
             </FilledTonalButton>
           ))}
         </FlowRow>
-        <Heading>
-          {formatWeight(selected)} {unit} total
-        </Heading>
-        <Caption>
-          Bar: {formatWeight(bar)} {unit}
-          {!plates.belowBar && (inventory === null || plates.exact) ? " · Plates on each side" : ""}
-        </Caption>
-        {plates.belowBar ? (
-          <Text>Lighter than the bar.</Text>
-        ) : inventory !== null && !plates.exact ? (
-          <>
-            <Text>
-              You can't load {formatWeight(selected)} {unit} with your plates.
-            </Text>
-            <FlowRow horizontalArrangement={{ spacedBy: 8 }} verticalArrangement={{ spacedBy: 8 }}>
-              {(
-                [
-                  ["below", plates.below],
-                  ["above", plates.above],
-                ] as const
-              ).map(([direction, option]) =>
-                option ? (
-                  <FilterChip
-                    key={direction}
-                    modifiers={[defaultMinSize({ minHeight: 48 })]}
-                    selected={alternative?.loaded === option.loaded}
-                    onClick={() => setAlternative(option)}
-                  >
-                    <FilterChip.Label>
-                      <Text>
-                        Closest {direction}: {formatWeight(option.loaded)} {unit}
-                      </Text>
-                    </FilterChip.Label>
-                  </FilterChip>
-                ) : null,
-              )}
-            </FlowRow>
-            {alternative ? (
-              <Column verticalArrangement={{ spacedBy: 8 }}>
-                <Text>
-                  {formatWeight(alternative.loaded)} {unit} total · Plates on each side
-                </Text>
-                {alternative.perSide.length ? (
-                  alternative.perSide.map((p) => (
-                    <Text key={p.weight}>
-                      {p.count} × {formatWeight(p.weight)} {unit}
-                    </Text>
-                  ))
-                ) : (
-                  <Text>Empty bar</Text>
-                )}
-              </Column>
-            ) : null}
-          </>
-        ) : plates.perSide.length ? (
-          plates.perSide.map((p) => (
-            <Text key={p.weight} style={{ typography: "titleLarge" }}>
-              {p.count} × {formatWeight(p.weight)} {unit}
-            </Text>
-          ))
-        ) : (
-          <Text>Empty bar</Text>
-        )}
-        {inventory === null && plates.remainder > 0 ? (
-          <Text>
-            Closest load: {formatWeight(selected - plates.remainder)} {unit}.
-          </Text>
-        ) : null}
-        <Caption>
-          {inventory !== null
-            ? "Using your plates."
-            : `Standard plates: ${unit === "kg" ? "25, 20, 15, 10, 5, 2.5, 1.25 kg" : "45, 35, 25, 10, 5, 2.5 lb"}.`}
-        </Caption>
+        {renderPlateLoad({
+          selected,
+          unit,
+          plates,
+          alternative,
+          setAlternative,
+          hasInventory: inventory !== null,
+          bar,
+        })}
         <Action onPress={onDismiss}>Back to workout</Action>
       </Column>
     </ModalBottomSheet>
+  );
+}
+
+interface PlateAlternativesProps {
+  selected: number;
+  unit: Unit;
+  plates: PlateResult;
+  alternative: PlateOption | null;
+  setAlternative: (value: PlateOption | null) => void;
+}
+
+function renderPlateAlternatives({
+  selected,
+  unit,
+  plates,
+  alternative,
+  setAlternative,
+}: PlateAlternativesProps) {
+  return (
+    <>
+      <Text>
+        You can't load {formatWeight(selected)} {unit} with your plates.
+      </Text>
+      <FlowRow horizontalArrangement={{ spacedBy: 8 }} verticalArrangement={{ spacedBy: 8 }}>
+        {(
+          [
+            ["below", plates.below],
+            ["above", plates.above],
+          ] as const
+        ).map(([direction, option]) =>
+          option ? (
+            <FilterChip
+              key={direction}
+              modifiers={[defaultMinSize({ minHeight: 48 })]}
+              selected={alternative?.loaded === option.loaded}
+              onClick={() => setAlternative(option)}
+            >
+              <FilterChip.Label>
+                <Text>
+                  Closest {direction}: {formatWeight(option.loaded)} {unit}
+                </Text>
+              </FilterChip.Label>
+            </FilterChip>
+          ) : null,
+        )}
+      </FlowRow>
+      {alternative ? (
+        <Column verticalArrangement={{ spacedBy: 8 }}>
+          <Text>
+            {formatWeight(alternative.loaded)} {unit} total · Plates on each side
+          </Text>
+          {alternative.perSide.length ? (
+            alternative.perSide.map((p) => (
+              <Text key={p.weight}>
+                {p.count} × {formatWeight(p.weight)} {unit}
+              </Text>
+            ))
+          ) : (
+            <Text>Empty bar</Text>
+          )}
+        </Column>
+      ) : null}
+    </>
+  );
+}
+
+interface PlateLoadProps extends PlateAlternativesProps {
+  hasInventory: boolean;
+  bar: number;
+}
+
+function renderPlateLoad({
+  selected,
+  unit,
+  plates,
+  alternative,
+  setAlternative,
+  hasInventory,
+  bar,
+}: PlateLoadProps) {
+  return (
+    <>
+      <Heading>
+        {formatWeight(selected)} {unit} total
+      </Heading>
+      <Caption>
+        Bar: {formatWeight(bar)} {unit}
+        {!plates.belowBar && (!hasInventory || plates.exact) ? " · Plates on each side" : ""}
+      </Caption>
+      {plates.belowBar ? (
+        <Text>Lighter than the bar.</Text>
+      ) : hasInventory && !plates.exact ? (
+        renderPlateAlternatives({ selected, unit, plates, alternative, setAlternative })
+      ) : plates.perSide.length ? (
+        plates.perSide.map((p) => (
+          <Text key={p.weight} style={{ typography: "titleLarge" }}>
+            {p.count} × {formatWeight(p.weight)} {unit}
+          </Text>
+        ))
+      ) : (
+        <Text>Empty bar</Text>
+      )}
+      {!hasInventory && plates.remainder > 0 ? (
+        <Text>
+          Closest load: {formatWeight(selected - plates.remainder)} {unit}.
+        </Text>
+      ) : null}
+      <Caption>
+        {hasInventory
+          ? "Using your plates."
+          : `Standard plates: ${unit === "kg" ? "25, 20, 15, 10, 5, 2.5, 1.25 kg" : "45, 35, 25, 10, 5, 2.5 lb"}.`}
+      </Caption>
+    </>
   );
 }

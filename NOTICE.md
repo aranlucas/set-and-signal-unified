@@ -11,6 +11,12 @@ rebrand and continuation of the
 compatibility-sensitive storage and protocol identifiers remain in the source
 so existing installations and exports continue to work.
 
+## Imported sources
+
+The Android app and the Garmin connector were imported from other repositories.
+[PROVENANCE.json](PROVENANCE.json) records each source repository, commit,
+path and licence.
+
 ## Body map
 
 The body-path geometry in `web/src/domain/exercises/body-paths.ts` is derived from MuscleMap

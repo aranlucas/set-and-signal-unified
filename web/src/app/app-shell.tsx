@@ -17,6 +17,7 @@ import BrandMark from "@/shared/components/BrandMark";
 import AppNavigation from "@/shared/components/AppNavigation";
 import { nextPlannedRoutine } from "@/domain/training/schedule";
 import { todayISO } from "@/shared/lib/format";
+import type { User } from "@/shared/lib/types";
 
 const loadStartWorkoutSheet = () => import("@/shared/components/StartWorkoutSheet");
 
@@ -73,7 +74,7 @@ export default function AppShell() {
       window.location.replace(`/oauth/resume?state=${encodeURIComponent(pending)}`);
     }
   }, [user]);
-  const authed = user || isGuest;
+  const authed = !!user || isGuest;
 
   if (!isReady && !authed) {
     return (
@@ -114,40 +115,13 @@ export default function AppShell() {
           }}
         />
       )}
-      <main
-        id="app"
-        tabIndex={-1}
-        className={cn(
-          authed ? "app-main" : "auth-main",
-          "animate-in duration-200 ease-out fade-in slide-in-from-bottom-1",
-          isTimerVisible && "pb-64!",
-        )}
-        key={pageRouteId}
-      >
-        <ErrorBoundary>
-          {authed && <SyncStatus key={user?.id ?? "local"} />}
-          {authed ? (
-            user && !profileLoaded ? (
-              <section className="training-loading" aria-busy="true">
-                <BrandMark className="size-10 text-primary" />
-                <h1 className="mt-6 font-heading text-3xl">
-                  {t("sync.loadingProfile", "Getting your training log")}
-                </h1>
-                <p className="mt-3 max-w-prose text-muted-foreground">
-                  {t(
-                    "sync.loadingProfileDetail",
-                    "Your plan and history will appear when we connect. If this is your first visit on this device, an internet connection is needed.",
-                  )}
-                </p>
-              </section>
-            ) : (
-              <Outlet />
-            )
-          ) : (
-            <Login />
-          )}
-        </ErrorBoundary>
-      </main>
+      <ApplicationContent
+        authed={authed}
+        isTimerVisible={isTimerVisible}
+        pageRouteId={pageRouteId}
+        user={user}
+        profileLoaded={profileLoaded}
+      />
       {(!user || profileLoaded) && (
         <TabBar
           onStart={(routineId) => {
@@ -172,5 +146,60 @@ export default function AppShell() {
       )}
       <Toast />
     </>
+  );
+}
+
+interface ApplicationContentProps {
+  authed: boolean;
+  isTimerVisible: boolean;
+  pageRouteId: string;
+  user: User | null;
+  profileLoaded: boolean;
+}
+
+function ApplicationContent({
+  authed,
+  isTimerVisible,
+  pageRouteId,
+  user,
+  profileLoaded,
+}: ApplicationContentProps) {
+  const { t } = useTranslation();
+
+  return (
+    <main
+      id="app"
+      tabIndex={-1}
+      className={cn(
+        authed ? "app-main" : "auth-main",
+        "animate-in duration-200 ease-out fade-in slide-in-from-bottom-1",
+        isTimerVisible && "pb-64!",
+      )}
+      key={pageRouteId}
+    >
+      <ErrorBoundary>
+        {authed && <SyncStatus key={user?.id ?? "local"} />}
+        {authed ? (
+          user && !profileLoaded ? (
+            <section className="training-loading" aria-busy="true">
+              <BrandMark className="size-10 text-primary" />
+              <h1 className="mt-6 font-heading text-3xl">
+                {t("sync.loadingProfile", "Getting your training log")}
+              </h1>
+              <p className="mt-3 max-w-prose text-muted-foreground">
+                {t(
+                  "sync.loadingProfileDetail",
+                  "Your plan and history will appear when we connect. If this is your first visit on this device, an internet connection is needed.",
+                )}
+              </p>
+            </section>
+          ) : (
+            <Outlet />
+          )
+        ) : (
+          <Login />
+        )}
+      </ErrorBoundary>
+    </main>
   );
 }

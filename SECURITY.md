@@ -5,10 +5,10 @@ session material, personal training data, or an exploit in a public issue.
 
 ## Reporting
 
-For a suspected vulnerability, open a
-[private security advisory](https://github.com/aranlucas/set-and-signal/security/advisories/new).
-If that channel is unavailable, contact the maintainer privately through the
-account that owns the repository and include:
+For a suspected vulnerability, contact the maintainer privately through the
+GitHub account that owns this repository (`aranlucas`), or open a
+[private security advisory](https://github.com/aranlucas/set-and-signal/security/advisories/new)
+on the predecessor repository, which shares this code. Include:
 
 - the affected commit, route, or deployment configuration;
 - a concise reproduction and impact assessment;
