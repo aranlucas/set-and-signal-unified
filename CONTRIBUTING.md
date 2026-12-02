@@ -41,11 +41,6 @@ E2E_TELEMETRY_DISABLED=1 pnpm --dir web exec e2e run
 
 Run the Android reliability check on a disposable API 36 emulator using the
 [release APK and offline-session commands](apps/android/docs/e2e.md#run).
-For the defective-baseline check, use a separate full-history checkout of
-the candidate and install the locked workspace dependencies there. Run
-`export BASE=52cefb3` in that shell, then execute the block named **Verify regressions
-reject defective baseline** from the [reliability workflow](.github/workflows/reliability.yml).
-It replaces two source files and requires both expected assertion failures.
 
 `pnpm lint` runs the same strict checks as `pnpm lint:strict`: type-aware Oxlint,
 TypeScript diagnostics, zero warnings, errors for unused lint suppressions, and
