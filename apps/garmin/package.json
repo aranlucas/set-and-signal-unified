@@ -25,7 +25,6 @@
     "@garmin/fitsdk": "21.221.0",
     "@modelcontextprotocol/hono": "2.0.2",
     "@modelcontextprotocol/server": "2.4.0",
-    "@set-and-signal/training": "workspace:*",
     "hono": "4.13.19",
     "jose": "^6.2.17",
     "standardwebhooks": "^1.1.1",

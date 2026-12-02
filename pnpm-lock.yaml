@@ -365,9 +365,6 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
-      '@set-and-signal/training':
-        specifier: workspace:*
-        version: link:../../packages/training
       hono:
         specifier: 4.13.19
         version: 4.13.19
