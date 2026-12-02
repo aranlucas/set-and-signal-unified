@@ -1,3 +1,12 @@
+import type { UseFormHandleSubmit, Control } from "react-hook-form";
+import type {
+  AppState,
+  ActiveWorkout,
+  ActiveEntry,
+  Id,
+  SheetClose,
+  Workout,
+} from "@/shared/lib/types";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -24,7 +33,6 @@ import BodyMap from "@/shared/components/BodyMap";
 import { PlateRow } from "@/shared/components/PlateRow";
 import { Textarea } from "@/shared/ui/textarea";
 import { loadOfWorkouts } from "@/domain/exercises/muscles";
-import type { Id, SheetClose, Workout } from "@/shared/lib/types";
 import { getAppState, getSetWeight, updateAppState } from "@/features/exercises/sheet-shared";
 import { WeightInput } from "@/features/account/AccountSheet";
 import type { SetWorkoutSheet } from "@/features/workout/workout-state";
@@ -83,11 +91,7 @@ export function TopWeight({ entryIdx, close, setWorkoutSheet }: TopWeightProps) 
       void close().catch(console.error);
     }
   }, [entry, close]);
-  const units = supersetUnits(A ? A.entries : []);
-  const unit: number[] = entry ? unitOf(units, entryIdx) : [];
-  const unitDone = !!entry && unit.every((i) => A?.entries[i]?.sets.every((s) => s.done) ?? false);
-  const unitIdx = units.findIndex((u) => u === unit);
-  const isLastUnit = unitIdx === units.length - 1;
+  const { unitDone, isLastUnit, units, unitIdx, unit } = workoutUnitProgress(A, entry, entryIdx);
 
   if (!entry || !ex) {
     return null;
@@ -147,66 +151,18 @@ export function TopWeight({ entryIdx, close, setWorkoutSheet }: TopWeightProps) 
           ? " " + t("workout.completion.finishSupersetPartner", "Then finish the superset partner.")
           : ""}
       </div>
-      <form
-        onSubmit={(event) =>
-          void handleSubmit(
-            (values) => commit(values, unitDone),
-            () => toast(invalidWeightMessage),
-          )(event)
-        }
-      >
-        <Controller
-          control={control}
-          name="weight"
-          render={({ field }) => (
-            <WeightInput value={field.value} setValue={field.onChange} unit={st.unit} />
-          )}
-        />
-        <PlateRow weight={weightValue} />
-        <div className="h-2.5" />
-        {prevBest > 0 ? (
-          <div className="mb-3 text-center text-sm leading-snug text-muted-foreground">
-            {t("workout.completion.previousBest", "Previous best:")} {fmtNum(prevBest)} {st.unit}
-            {maxSet > prevBest && (
-              <span className="text-warning">
-                {" "}
-                — {t("workout.completion.newRecord", "new record!")}
-              </span>
-            )}
-          </div>
-        ) : (
-          <div className="h-1" />
-        )}
-        {unitDone ? (
-          <Field>
-            <Button type="submit" variant="default">
-              {isLastUnit
-                ? t("workout.completion.save", "Save")
-                : t("workout.completion.saveNextExercise", "Save & next exercise")}
-              {!isLastUnit && <Icon name="chevronRight" />}
-            </Button>
-            <Button
-              type="button"
-              variant="quiet"
-
-              onClick={() =>
-                void handleSubmit(
-                  (values) => commit(values, false),
-                  () => toast(invalidWeightMessage),
-                )()
-              }
-            >
-              {t("workout.completion.justClose", "Just close")}
-            </Button>
-          </Field>
-        ) : (
-          <Field>
-            <Button type="submit" variant="default">
-              {t("workout.completion.saveWeight", "Save weight")}
-            </Button>
-          </Field>
-        )}
-      </form>
+      <TopWeightForm
+        handleSubmit={handleSubmit}
+        commit={commit}
+        unitDone={unitDone}
+        invalidWeightMessage={invalidWeightMessage}
+        control={control}
+        st={st}
+        weightValue={weightValue}
+        prevBest={prevBest}
+        maxSet={maxSet}
+        isLastUnit={isLastUnit}
+      />
     </>
   );
 }
@@ -392,4 +348,105 @@ export function FinishSummary({ workout, prs, e1prs = EMPTY_E1PRS, close }: Fini
       </Button>
     </div>
   );
+}
+
+interface TopWeightFormProps {
+  handleSubmit: UseFormHandleSubmit<ControlValue, ControlValue>;
+  commit: (values: CommitProps, advance: boolean) => Promise<void>;
+  unitDone: boolean;
+  invalidWeightMessage: string;
+  control: Control<ControlValue>;
+  st: AppState;
+  weightValue: number;
+  prevBest: number;
+  maxSet: number;
+  isLastUnit: boolean;
+}
+
+function TopWeightForm({
+  handleSubmit,
+  commit,
+  unitDone,
+  invalidWeightMessage,
+  control,
+  st,
+  weightValue,
+  prevBest,
+  maxSet,
+  isLastUnit,
+}: TopWeightFormProps) {
+  const { t } = useTranslation();
+
+  return (
+    <form
+      onSubmit={(event) =>
+        void handleSubmit(
+          (values) => commit(values, unitDone),
+          () => toast(invalidWeightMessage),
+        )(event)
+      }
+    >
+      <Controller
+        control={control}
+        name="weight"
+        render={({ field }) => (
+          <WeightInput value={field.value} setValue={field.onChange} unit={st.unit} />
+        )}
+      />
+      <PlateRow weight={weightValue} />
+      <div className="h-2.5" />
+      {prevBest > 0 ? (
+        <div className="mb-3 text-center text-sm leading-snug text-muted-foreground">
+          {t("workout.completion.previousBest", "Previous best:")} {fmtNum(prevBest)} {st.unit}
+          {maxSet > prevBest && (
+            <span className="text-warning">
+              {" "}
+              — {t("workout.completion.newRecord", "new record!")}
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="h-1" />
+      )}
+      {unitDone ? (
+        <Field>
+          <Button type="submit" variant="default">
+            {isLastUnit
+              ? t("workout.completion.save", "Save")
+              : t("workout.completion.saveNextExercise", "Save & next exercise")}
+            {!isLastUnit && <Icon name="chevronRight" />}
+          </Button>
+          <Button
+            type="button"
+            variant="quiet"
+
+            onClick={() =>
+              void handleSubmit(
+                (values) => commit(values, false),
+                () => toast(invalidWeightMessage),
+              )()
+            }
+          >
+            {t("workout.completion.justClose", "Just close")}
+          </Button>
+        </Field>
+      ) : (
+        <Field>
+          <Button type="submit" variant="default">
+            {t("workout.completion.saveWeight", "Save weight")}
+          </Button>
+        </Field>
+      )}
+    </form>
+  );
+}
+
+function workoutUnitProgress(A: ActiveWorkout | null, entry: ActiveEntry | null, entryIdx: number) {
+  const units = supersetUnits(A ? A.entries : []);
+  const unit: number[] = entry ? unitOf(units, entryIdx) : [];
+  const unitDone = !!entry && unit.every((i) => A?.entries[i]?.sets.every((s) => s.done) ?? false);
+  const unitIdx = units.findIndex((u) => u === unit);
+  const isLastUnit = unitIdx === units.length - 1;
+
+  return { unitDone, isLastUnit, units, unitIdx, unit };
 }

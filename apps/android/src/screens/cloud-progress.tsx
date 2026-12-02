@@ -5,6 +5,8 @@ import { useCloud } from "../data/cloud";
 import { hostedProfileSchema } from "../domain/hosted";
 import { ProgressScreen } from "./progress-screen";
 
+const catalogNames = new Map(catalog.map((exercise) => [exercise.id, exercise.n]));
+
 export function CloudProgressScreen() {
   const cloud = useCloud();
   const [deviceCharts, setDeviceCharts] = useState(false);
@@ -13,6 +15,7 @@ export function CloudProgressScreen() {
     const profile = hostedProfileSchema.parse(cloud.profile);
     const best = new Map<string, number>();
     const names = new Map<string, string>();
+    const customNames = new Map(profile.customEx.map((exercise) => [exercise.id, exercise.n]));
     let sets = 0;
     let volume = 0;
 
@@ -20,8 +23,8 @@ export function CloudProgressScreen() {
       names.set(
         entry.id,
         entry.muscleSnapshot?.n ??
-          profile.customEx.find((exercise) => exercise.id === entry.id)?.n ??
-          catalog.find((exercise) => exercise.id === entry.id)?.n ??
+          customNames.get(entry.id) ??
+          catalogNames.get(entry.id) ??
           "Recorded exercise",
       );
       const recorded = entry.sets.filter((set) => set.done);

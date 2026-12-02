@@ -1,3 +1,4 @@
+import type { AppState } from "@/shared/lib/types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
@@ -78,82 +79,14 @@ export default function Stats() {
 
   // Deleted custom exercises still have a useful history name in their snapshot. Keep them in
   // the picker instead of reducing a real progression curve to an opaque id after deletion.
-  const historicalNames = new Map<string, string>();
-
-  for (const workout of appState.workouts) {
-    for (const entry of workout.entries) {
-      const name = entry.muscleSnapshot?.n;
-
-      if (name && !historicalNames.has(entry.id)) {
-        historicalNames.set(entry.id, name);
-      }
-    }
-  }
-
-  const exerciseName = (id: string) => EXIDX[id]?.n || historicalNames.get(id) || id;
-
-  const exHist = [...new Set(appState.workouts.flatMap((w) => w.entries.map((e) => e.id)))]
-    .filter((id) => EXIDX[id] || historicalNames.has(id))
-    .toSorted((a, b) => exerciseName(a).localeCompare(exerciseName(b)) || a.localeCompare(b));
-
-  const curEx = exId && exHist.includes(exId) ? exId : exHist[0] || null;
+  const { curEx, exHist, exerciseName } = exerciseHistoryOptions(appState, exId);
 
   // How this exercise was logged most recently decides what the curve means: top weight,
   // longest hold or top speed. Sets logged in another mode lack the field and score 0, so a
   // switched exercise drops its old points instead of mixing seconds into a weight chart.
-  const curMode = curEx
-    ? (() => {
-        for (let i = appState.workouts.length - 1; i >= 0; i--) {
-          const en = appState.workouts[i].entries.find((e) => e.id === curEx);
-
-          if (en) {
-            return modeOf({ ...en.target, id: curEx });
-          }
-        }
-
-        return modeOf({ id: curEx });
-      })()
-    : "reps";
-
-  const curCardio = curMode === "cardio";
-  const curTimed = curMode === "time";
-  const exUnit = curCardio ? "km/h" : curTimed ? "s" : appState.unit;
-  const exPts: ExercisePoint[] = [];
-  let exList = exPts;
-  let exBest = 0;
-
-  if (curEx) {
-    for (const w of appState.workouts) {
-      const en = w.entries.find((e) => e.id === curEx);
-
-      if (!en) {
-        continue;
-      }
-
-      const doneSets = en.sets.filter((s) => s.done && !isWarmup(s));
-
-      const mx = Math.max(
-        0,
-        ...doneSets.map(loggedMetric),
-        curCardio || curTimed ? 0 : en.topW || 0,
-      );
-
-      if (mx <= 0) {
-        continue;
-      }
-
-      exPts.push({ t: w.start, y: mx, d: w.d, sets: doneSets, target: en.target ?? null });
-
-      if (mx > exBest) {
-        exBest = mx;
-      }
-    }
-
-    exList = exPts.slice(-5).toReversed();
-  }
-
-  // Estimated 1RM (issue #18) — only reps-mode training produces one, so cardio and timed
-  // work simply have no points and the toggle stays hidden.
+  const { curCardio, curTimed, exUnit } = exerciseDisplayMode(curEx, appState);
+  const { exPts, exList, exBest } = exerciseHistoryPoints(curEx, appState, curCardio, curTimed);
+  // Only reps-mode training produces estimated 1RM points.
   const e1Pts = curEx ? e1rmSeries(appState, curEx) : [];
   const e1Best = curEx ? best1RM(appState, curEx) : null;
   const showE1 = e1Pts.length > 0;
@@ -254,38 +187,152 @@ export default function Stats() {
           </Grid>
         </>
       )}
-      <Sheet
-        open={activeSheet !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setActiveSheet(null);
-          }
-        }}
-      >
-        <SheetContent side="bottom" variant="panel" showCloseButton={false}>
-          {activeSheet && <SheetTitle className="sr-only">{sheetTitle(activeSheet, t)}</SheetTitle>}
-          <div className="mx-auto mt-1.5 mb-3.5 h-1 w-9 rounded-full bg-foreground/20" />
-          {activeSheet?.kind === "bodyweight" && <BodyweightLogSheet close={closeSheet} />}
-          {activeSheet?.kind === "goal" && <GoalSheet close={closeSheet} />}
-          {activeSheet?.kind === "calendar" && (
-            <Calendar close={closeSheet} start={activeSheet.start} {...historySheetActions} />
-          )}
-          {activeSheet?.kind === "calendar-day" && (
-            <CalendarDaySheet
-              close={closeSheet}
-              iso={activeSheet.iso}
-              workouts={activeSheet.workouts}
-              onWorkoutDetail={historySheetActions.onWorkoutDetail}
-            />
-          )}
-          {activeSheet?.kind === "workout" && (
-            <WorkoutDetail workoutId={activeSheet.workout.id} close={closeSheet} />
-          )}
-          {activeSheet?.kind === "day-override" && (
-            <DayOverride iso={activeSheet.iso} close={closeSheet} />
-          )}
-        </SheetContent>
-      </Sheet>
+      <StatsSheetOverlay
+        activeSheet={activeSheet}
+        setActiveSheet={setActiveSheet}
+        closeSheet={closeSheet}
+        historySheetActions={historySheetActions}
+      />
     </>
+  );
+}
+
+function exerciseHistoryOptions(appState: AppState, exId: string | null) {
+  const historicalNames = new Map<string, string>();
+
+  for (const workout of appState.workouts) {
+    for (const entry of workout.entries) {
+      const name = entry.muscleSnapshot?.n;
+
+      if (name && !historicalNames.has(entry.id)) {
+        historicalNames.set(entry.id, name);
+      }
+    }
+  }
+
+  const exerciseName = (id: string) => EXIDX[id]?.n || historicalNames.get(id) || id;
+
+  const exHist = [...new Set(appState.workouts.flatMap((w) => w.entries.map((e) => e.id)))]
+    .filter((id) => EXIDX[id] || historicalNames.has(id))
+    .toSorted((a, b) => exerciseName(a).localeCompare(exerciseName(b)) || a.localeCompare(b));
+
+  const curEx = exId && exHist.includes(exId) ? exId : exHist[0] || null;
+
+  return { curEx, exHist, exerciseName };
+}
+
+function exerciseDisplayMode(curEx: string | null, appState: AppState) {
+  const curMode = curEx
+    ? (() => {
+        for (let i = appState.workouts.length - 1; i >= 0; i--) {
+          const en = appState.workouts[i].entries.find((e) => e.id === curEx);
+
+          if (en) {
+            return modeOf({ ...en.target, id: curEx });
+          }
+        }
+
+        return modeOf({ id: curEx });
+      })()
+    : "reps";
+
+  const curCardio = curMode === "cardio";
+  const curTimed = curMode === "time";
+  const exUnit = curCardio ? "km/h" : curTimed ? "s" : appState.unit;
+
+  return { curCardio, curTimed, exUnit };
+}
+
+function exerciseHistoryPoints(
+  curEx: string | null,
+  appState: AppState,
+  curCardio: boolean,
+  curTimed: boolean,
+) {
+  const exPts: ExercisePoint[] = [];
+  let exList = exPts;
+  let exBest = 0;
+
+  if (curEx) {
+    for (const w of appState.workouts) {
+      const en = w.entries.find((e) => e.id === curEx);
+
+      if (!en) {
+        continue;
+      }
+
+      const doneSets = en.sets.filter((s) => s.done && !isWarmup(s));
+
+      const mx = Math.max(
+        0,
+        ...doneSets.map(loggedMetric),
+        curCardio || curTimed ? 0 : en.topW || 0,
+      );
+
+      if (mx <= 0) {
+        continue;
+      }
+
+      exPts.push({ t: w.start, y: mx, d: w.d, sets: doneSets, target: en.target ?? null });
+
+      if (mx > exBest) {
+        exBest = mx;
+      }
+    }
+
+    exList = exPts.slice(-5).toReversed();
+  }
+
+  return { exPts, exList, exBest };
+}
+
+interface StatsSheetOverlayProps {
+  activeSheet: StatsSheet | null;
+  setActiveSheet: (value: StatsSheet | null) => void;
+  closeSheet: () => Promise<void>;
+  historySheetActions: HistorySheetActions;
+}
+
+function StatsSheetOverlay({
+  activeSheet,
+  setActiveSheet,
+  closeSheet,
+  historySheetActions,
+}: StatsSheetOverlayProps) {
+  const { t } = useTranslation();
+
+  return (
+    <Sheet
+      open={activeSheet !== null}
+      onOpenChange={(open) => {
+        if (!open) {
+          setActiveSheet(null);
+        }
+      }}
+    >
+      <SheetContent side="bottom" variant="panel" showCloseButton={false}>
+        {activeSheet && <SheetTitle className="sr-only">{sheetTitle(activeSheet, t)}</SheetTitle>}
+        <div className="mx-auto mt-1.5 mb-3.5 h-1 w-9 rounded-full bg-foreground/20" />
+        {activeSheet?.kind === "bodyweight" && <BodyweightLogSheet close={closeSheet} />}
+        {activeSheet?.kind === "goal" && <GoalSheet close={closeSheet} />}
+        {activeSheet?.kind === "calendar" && (
+          <Calendar close={closeSheet} start={activeSheet.start} {...historySheetActions} />
+        )}
+        {activeSheet?.kind === "calendar-day" && (
+          <CalendarDaySheet
+            close={closeSheet}
+            iso={activeSheet.iso}
+            workouts={activeSheet.workouts}
+            onWorkoutDetail={historySheetActions.onWorkoutDetail}
+          />
+        )}
+        {activeSheet?.kind === "workout" && (
+          <WorkoutDetail workoutId={activeSheet.workout.id} close={closeSheet} />
+        )}
+        {activeSheet?.kind === "day-override" && (
+          <DayOverride iso={activeSheet.iso} close={closeSheet} />
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }

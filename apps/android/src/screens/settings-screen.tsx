@@ -78,33 +78,12 @@ interface SettingSwitchProps {
   onChange: (value: boolean) => void;
 }
 
-export function SettingsScreen({
-  onSettings,
-  onUnit,
-  onWeight,
-  onBar,
-  onAlerts,
-  onExport,
-  onImport,
-  onDone,
-}: SettingsScreenProps) {
+export function SettingsScreen(props: SettingsScreenProps) {
   const settings = useAppState((s) => s.settings);
-  const historyCount = useAppState((s) => s.history.length);
-
-  const state = {
-    settings,
-    plans: useAppState((s) => s.plans),
-    onboarded: useAppState((s) => s.onboarded),
-    active: useAppState((s) => s.active !== null),
-  };
-
+  const onboarded = useAppState((s) => s.onboarded);
   const [group, setGroup] = useState<Group | null>(null);
   const c = useMaterialColors();
-
-  const openWeight = (lift: Lift) => {
-    setGroup(null);
-    onWeight(lift);
-  };
+  const historyCount = useAppState((s) => s.history.length);
 
   const rows: SettingRow[] = [
     { group: "account", detail: "Sync with web and train on your watch", value: "Open" },
@@ -138,7 +117,7 @@ export function SettingsScreen({
   return (
     <>
       <Page>
-        {!state.onboarded ? (
+        {!onboarded ? (
           <Panel>
             <Heading>Before your first workout</Heading>
             <Caption>Pick your unit and starting weights.</Caption>
@@ -169,7 +148,7 @@ export function SettingsScreen({
             </Column>
           ))}
         </ListGroup>
-        {!state.onboarded ? <Action onPress={onDone}>Save & start</Action> : null}
+        {!onboarded ? <Action onPress={props.onDone}>Save & start</Action> : null}
         <Caption>Set &amp; Signal {version} · Fivefold 5×5</Caption>
       </Page>
       {group ? (
@@ -179,189 +158,7 @@ export function SettingsScreen({
             verticalArrangement={{ spacedBy: 16 }}
           >
             <Heading>{titles[group]}</Heading>
-            {group === "account" ? <CloudAccountPanel /> : null}
-            {group === "equipment" ? (
-              <>
-                <SectionTitle>Units</SectionTitle>
-                <Choices
-                  values={[
-                    { value: "lb", label: "Pounds" },
-                    { value: "kg", label: "Kilograms" },
-                  ]}
-                  value={settings.unit}
-                  onChange={onUnit}
-                />
-                <Caption>
-                  {state.active
-                    ? "Finish your workout to change units."
-                    : "Planned weights are converted and rounded."}
-                </Caption>
-                <Row
-                  modifiers={[fillMaxWidth()]}
-                  horizontalArrangement="spaceBetween"
-                  verticalAlignment="center"
-                >
-                  <Text>Barbell weight</Text>
-                  <TextButton
-                    onClick={() => {
-                      setGroup(null);
-                      onBar();
-                    }}
-                  >
-                    <Text style={{ typography: "titleMedium", fontWeight: "600" }}>
-                      {formatWeight(settings.bar)} {settings.unit}
-                    </Text>
-                  </TextButton>
-                </Row>
-                <ListItem modifiers={[clickable(() => setGroup("plates"))]}>
-                  <ListItem.HeadlineContent>
-                    <Text>Plates</Text>
-                  </ListItem.HeadlineContent>
-                  <ListItem.SupportingContent>
-                    <Text>
-                      {settings.plates === null
-                        ? "Standard gym"
-                        : `My plates · ${count(settings.plates[settings.unit].filter((n) => n > 0).length, "size")}`}
-                    </Text>
-                  </ListItem.SupportingContent>
-                </ListItem>
-                <Divider />
-                {LIFTS.map((lift) => (
-                  <Row
-                    key={lift}
-                    modifiers={[fillMaxWidth()]}
-                    horizontalArrangement="spaceBetween"
-                    verticalAlignment="center"
-                  >
-                    <Column modifiers={[weight(1)]}>
-                      <SectionTitle>{NAMES[lift]}</SectionTitle>
-                      <Caption>
-                        Increase {formatWeight(state.plans[lift].increment)} {settings.unit}
-                      </Caption>
-                    </Column>
-                    <TextButton onClick={() => openWeight(lift)}>
-                      <Text style={{ typography: "titleMedium", fontWeight: "600" }}>
-                        {formatWeight(state.plans[lift].weight)} {settings.unit}
-                      </Text>
-                    </TextButton>
-                  </Row>
-                ))}
-                <Caption>Weights include the bar.</Caption>
-              </>
-            ) : null}
-            {group === "plates" ? <PlatesEditor /> : null}
-            {group === "progression" ? (
-              <>
-                <SettingSwitch
-                  label="Automatic increases"
-                  detail="Add weight after you complete every rep."
-                  value={settings.autoProgress}
-                  onChange={(v) => onSettings({ autoProgress: v })}
-                />
-                <Divider />
-                <SettingSwitch
-                  label="Deload after 3 misses"
-                  detail="Lower the weight 10% after 3 missed sessions."
-                  value={settings.autoDeload}
-                  onChange={(v) => onSettings({ autoDeload: v })}
-                />
-              </>
-            ) : null}
-            {group === "rest" ? (
-              <>
-                <SectionTitle>After a successful set</SectionTitle>
-                <Choices
-                  values={[
-                    { value: 90, label: "1:30" },
-                    { value: 180, label: "3:00" },
-                    { value: 300, label: "5:00" },
-                  ]}
-                  value={settings.restSeconds}
-                  onChange={(v) => onSettings({ restSeconds: v })}
-                />
-                <SectionTitle>After a missed rep</SectionTitle>
-                <Choices
-                  values={[
-                    { value: 180, label: "3:00" },
-                    { value: 300, label: "5:00" },
-                    { value: 600, label: "10:00" },
-                  ]}
-                  value={settings.failedRestSeconds}
-                  onChange={(v) => onSettings({ failedRestSeconds: v })}
-                />
-                <Divider />
-                <SettingSwitch
-                  label="Workout notifications"
-                  detail="Alert when rest ends, even with the screen off."
-                  value={settings.restAlerts}
-                  onChange={onAlerts}
-                />
-                <SettingSwitch
-                  label="Haptic feedback"
-                  detail="Vibrate when you log a set."
-                  value={settings.haptics}
-                  onChange={(v) => onSettings({ haptics: v })}
-                />
-                <SettingSwitch
-                  label="Keep screen awake"
-                  detail="During workouts."
-                  value={settings.keepAwake}
-                  onChange={(v) => onSettings({ keepAwake: v })}
-                />
-              </>
-            ) : null}
-            {group === "appearance" ? (
-              <Choices
-                values={[
-                  { value: "system", label: "System" },
-                  { value: "light", label: "Light" },
-                  { value: "dark", label: "Dark" },
-                ]}
-                value={settings.theme}
-                onChange={(v) => onSettings({ theme: v })}
-              />
-            ) : null}
-            {group === "data" ? (
-              <>
-                <Caption>Backups include everything. CSV is for spreadsheets.</Caption>
-                <Action
-                  onPress={() => {
-                    setGroup(null);
-                    onExport("json");
-                  }}
-                  secondary
-                >
-                  Export backup
-                </Action>
-                <Action
-                  onPress={() => {
-                    setGroup(null);
-                    onImport();
-                  }}
-                  secondary
-                >
-                  Restore backup
-                </Action>
-                <Action
-                  onPress={() => {
-                    setGroup(null);
-                    onExport("csv");
-                  }}
-                  subtle
-                >
-                  Export CSV
-                </Action>
-                <Action
-                  onPress={() => {
-                    setGroup(null);
-                    onExport("share");
-                  }}
-                  subtle
-                >
-                  Share backup
-                </Action>
-              </>
-            ) : null}
+            {renderSettingsDetails({ group, setGroup, settings, actions: props })}
             <Action onPress={() => setGroup(null)} subtle>
               Done
             </Action>
@@ -468,4 +265,271 @@ function PlatesEditor() {
       <Caption>One pair is one plate per side.</Caption>
     </>
   );
+}
+
+interface EquipmentSettingsProps {
+  settings: Settings;
+  onUnit: (unit: Unit) => void;
+  setGroup: (value: Group | null) => void;
+  onBar: () => void;
+  openWeight: (lift: Lift) => void;
+}
+
+function EquipmentSettings({
+  settings,
+  onUnit,
+  setGroup,
+  onBar,
+  openWeight,
+}: EquipmentSettingsProps) {
+  const active = useAppState((state) => state.active !== null);
+  const plans = useAppState((state) => state.plans);
+
+  return (
+    <>
+      <SectionTitle>Units</SectionTitle>
+      <Choices
+        values={[
+          { value: "lb", label: "Pounds" },
+          { value: "kg", label: "Kilograms" },
+        ]}
+        value={settings.unit}
+        onChange={onUnit}
+      />
+      <Caption>
+        {active
+          ? "Finish your workout to change units."
+          : "Planned weights are converted and rounded."}
+      </Caption>
+      <Row
+        modifiers={[fillMaxWidth()]}
+        horizontalArrangement="spaceBetween"
+        verticalAlignment="center"
+      >
+        <Text>Barbell weight</Text>
+        <TextButton
+          onClick={() => {
+            setGroup(null);
+            onBar();
+          }}
+        >
+          <Text style={{ typography: "titleMedium", fontWeight: "600" }}>
+            {formatWeight(settings.bar)} {settings.unit}
+          </Text>
+        </TextButton>
+      </Row>
+      <ListItem modifiers={[clickable(() => setGroup("plates"))]}>
+        <ListItem.HeadlineContent>
+          <Text>Plates</Text>
+        </ListItem.HeadlineContent>
+        <ListItem.SupportingContent>
+          <Text>
+            {settings.plates === null
+              ? "Standard gym"
+              : `My plates · ${count(settings.plates[settings.unit].filter((n) => n > 0).length, "size")}`}
+          </Text>
+        </ListItem.SupportingContent>
+      </ListItem>
+      <Divider />
+      {LIFTS.map((lift) => (
+        <Row
+          key={lift}
+          modifiers={[fillMaxWidth()]}
+          horizontalArrangement="spaceBetween"
+          verticalAlignment="center"
+        >
+          <Column modifiers={[weight(1)]}>
+            <SectionTitle>{NAMES[lift]}</SectionTitle>
+            <Caption>
+              Increase {formatWeight(plans[lift].increment)} {settings.unit}
+            </Caption>
+          </Column>
+          <TextButton onClick={() => openWeight(lift)}>
+            <Text style={{ typography: "titleMedium", fontWeight: "600" }}>
+              {formatWeight(plans[lift].weight)} {settings.unit}
+            </Text>
+          </TextButton>
+        </Row>
+      ))}
+      <Caption>Weights include the bar.</Caption>
+    </>
+  );
+}
+
+interface BackupActionsProps {
+  setGroup: (value: Group | null) => void;
+  onExport: (format: "json" | "csv" | "share") => void;
+  onImport: () => void;
+}
+
+function BackupActions({ setGroup, onExport, onImport }: BackupActionsProps) {
+  return (
+    <>
+      <Caption>Backups include everything. CSV is for spreadsheets.</Caption>
+      <Action
+        onPress={() => {
+          setGroup(null);
+          onExport("json");
+        }}
+        secondary
+      >
+        Export backup
+      </Action>
+      <Action
+        onPress={() => {
+          setGroup(null);
+          onImport();
+        }}
+        secondary
+      >
+        Restore backup
+      </Action>
+      <Action
+        onPress={() => {
+          setGroup(null);
+          onExport("csv");
+        }}
+        subtle
+      >
+        Export CSV
+      </Action>
+      <Action
+        onPress={() => {
+          setGroup(null);
+          onExport("share");
+        }}
+        subtle
+      >
+        Share backup
+      </Action>
+    </>
+  );
+}
+
+interface RestSettingsProps {
+  settings: Settings;
+  onSettings: (settings: Partial<Settings>) => void;
+  onAlerts: (enabled: boolean) => void;
+}
+
+function RestSettings({ settings, onSettings, onAlerts }: RestSettingsProps) {
+  return (
+    <>
+      <SectionTitle>After a successful set</SectionTitle>
+      <Choices
+        values={[
+          { value: 90, label: "1:30" },
+          { value: 180, label: "3:00" },
+          { value: 300, label: "5:00" },
+        ]}
+        value={settings.restSeconds}
+        onChange={(v) => onSettings({ restSeconds: v })}
+      />
+      <SectionTitle>After a missed rep</SectionTitle>
+      <Choices
+        values={[
+          { value: 180, label: "3:00" },
+          { value: 300, label: "5:00" },
+          { value: 600, label: "10:00" },
+        ]}
+        value={settings.failedRestSeconds}
+        onChange={(v) => onSettings({ failedRestSeconds: v })}
+      />
+      <Divider />
+      <SettingSwitch
+        label="Workout notifications"
+        detail="Alert when rest ends, even with the screen off."
+        value={settings.restAlerts}
+        onChange={onAlerts}
+      />
+      <SettingSwitch
+        label="Haptic feedback"
+        detail="Vibrate when you log a set."
+        value={settings.haptics}
+        onChange={(v) => onSettings({ haptics: v })}
+      />
+      <SettingSwitch
+        label="Keep screen awake"
+        detail="During workouts."
+        value={settings.keepAwake}
+        onChange={(v) => onSettings({ keepAwake: v })}
+      />
+    </>
+  );
+}
+
+interface SettingsDetailsProps {
+  group: Group;
+  setGroup: (group: Group | null) => void;
+  settings: Settings;
+  actions: SettingsScreenProps;
+}
+
+function renderSettingsDetails({ group, setGroup, settings, actions }: SettingsDetailsProps) {
+  switch (group) {
+    case "account":
+      return <CloudAccountPanel />;
+    case "equipment":
+      return (
+        <EquipmentSettings
+          settings={settings}
+          onUnit={actions.onUnit}
+
+          setGroup={setGroup}
+          onBar={actions.onBar}
+          openWeight={(lift) => {
+            setGroup(null);
+            actions.onWeight(lift);
+          }}
+        />
+      );
+    case "plates":
+      return <PlatesEditor />;
+    case "progression":
+      return (
+        <>
+          <SettingSwitch
+            label="Automatic increases"
+            detail="Add weight after you complete every rep."
+            value={settings.autoProgress}
+            onChange={(v) => actions.onSettings({ autoProgress: v })}
+          />
+          <Divider />
+          <SettingSwitch
+            label="Deload after 3 misses"
+            detail="Lower the weight 10% after 3 missed sessions."
+            value={settings.autoDeload}
+            onChange={(v) => actions.onSettings({ autoDeload: v })}
+          />
+        </>
+      );
+    case "rest":
+      return (
+        <RestSettings
+          settings={settings}
+          onSettings={actions.onSettings}
+          onAlerts={actions.onAlerts}
+        />
+      );
+    case "appearance":
+      return (
+        <Choices
+          values={[
+            { value: "system", label: "System" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+          value={settings.theme}
+          onChange={(v) => actions.onSettings({ theme: v })}
+        />
+      );
+    case "data":
+      return (
+        <BackupActions
+          setGroup={setGroup}
+          onExport={actions.onExport}
+          onImport={actions.onImport}
+        />
+      );
+  }
 }

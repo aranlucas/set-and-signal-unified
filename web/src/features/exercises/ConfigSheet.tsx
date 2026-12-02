@@ -478,21 +478,9 @@ export function ExConfigSheet({
   const barbell = isBarbellEq(exercise);
   const barWeight = barWeightFor(appState.unit, appState.plates);
 
-  const initialConfig = existing
-    ? {
-        ...existing,
-        weight:
-          barbell &&
-          !isBw({ ...existing, id: exercise.id }) &&
-          !(existing.weight && existing.weight > 0)
-            ? barWeight
-            : existing.weight,
-      }
-    : defaultConfig(exercise.id, undefined, barWeight);
-
   const { control, getValues, handleSubmit, reset } = useForm<ExConfig>({
     defaultValues: {
-      ...initialConfig,
+      ...initialExerciseConfig(exercise.id, existing, barbell, barWeight),
       id: exercise.id,
     },
     resolver: valibotResolver(createExerciseConfigFormSchema(t)),
@@ -526,15 +514,7 @@ export function ExConfigSheet({
   const saveConfig = async (submittedConfig: ExConfig) => {
     await close();
     const sets = Math.max(1, Math.round(submittedConfig.sets) || (cardio ? 1 : 3));
-    const progression: Partial<ExConfig> = {};
-
-    if (submittedConfig.prog) {
-      progression.prog = submittedConfig.prog;
-    }
-
-    if (submittedConfig.inc && submittedConfig.inc > 0) {
-      progression.inc = submittedConfig.inc;
-    }
+    const progression = progressionOverrides(submittedConfig);
 
     const flags: Partial<ExConfig> = {};
 
@@ -652,39 +632,98 @@ export function ExConfigSheet({
         routine={routine}
         unit={appState.unit}
       />
-      <Field>
-        <Button type="submit" variant="default">
-          {existing
-            ? t("workout.completion.save", "Save")
-            : t("exercise.addRoutine", "Add to routine")}
-        </Button>
-        {customExercise && (
-          <Button
-            type="button"
-            onClick={() =>
-              void close().then((): undefined => {
-                openCustom(customExercise);
-              })
-            }
-          >
-            <Icon name="pencil" />
-            {t("customExercise.editDeleteExercise", "Edit or delete this exercise")}
-          </Button>
-        )}
-        {onDelete && (
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() =>
-              void close().then((): undefined => {
-                onDelete();
-              })
-            }
-          >
-            {t("customExercise.removeRoutine", "Remove from routine")}
-          </Button>
-        )}
-      </Field>
+      <ConfigActions
+        existing={existing}
+        customExercise={customExercise}
+        close={close}
+        openCustom={openCustom}
+        onDelete={onDelete}
+      />
     </form>
   );
+}
+
+interface ConfigActionsProps {
+  existing: ExConfig | null;
+  customExercise: (CustomEx & { custom?: boolean; desc?: string }) | null;
+  close: SheetClose;
+  openCustom: (exercise: CustomEx) => void;
+  onDelete: (() => void) | null | undefined;
+}
+
+function ConfigActions({
+  existing,
+  customExercise,
+  close,
+  openCustom,
+  onDelete,
+}: ConfigActionsProps) {
+  const { t } = useTranslation();
+
+  return (
+    <Field>
+      <Button type="submit" variant="default">
+        {existing
+          ? t("workout.completion.save", "Save")
+          : t("exercise.addRoutine", "Add to routine")}
+      </Button>
+      {customExercise && (
+        <Button
+          type="button"
+          onClick={() =>
+            void close().then((): undefined => {
+              openCustom(customExercise);
+            })
+          }
+        >
+          <Icon name="pencil" />
+          {t("customExercise.editDeleteExercise", "Edit or delete this exercise")}
+        </Button>
+      )}
+      {onDelete && (
+        <Button
+          type="button"
+          variant="destructive"
+          onClick={() =>
+            void close().then((): undefined => {
+              onDelete();
+            })
+          }
+        >
+          {t("customExercise.removeRoutine", "Remove from routine")}
+        </Button>
+      )}
+    </Field>
+  );
+}
+
+function progressionOverrides(submittedConfig: ExConfig) {
+  const progression: Partial<ExConfig> = {};
+
+  if (submittedConfig.prog) {
+    progression.prog = submittedConfig.prog;
+  }
+
+  if (submittedConfig.inc && submittedConfig.inc > 0) {
+    progression.inc = submittedConfig.inc;
+  }
+
+  return progression;
+}
+
+function initialExerciseConfig(
+  id: string,
+  existing: ExConfig | null,
+  barbell: boolean,
+  barWeight: number,
+): Omit<ExConfig, "id"> {
+  if (!existing) {
+    return defaultConfig(id, undefined, barWeight);
+  }
+
+  if (barbell && !isBw({ ...existing, id }) && !(existing.weight && existing.weight > 0)) {
+    return { ...existing, weight: barWeight };
+  }
+
+  return existing;
 }

@@ -1,3 +1,13 @@
+import type {
+  ActiveEntry,
+  AppState,
+  Mode,
+  CatalogExercise,
+  LoggedSet,
+  ActiveWorkout,
+  EffortKind,
+  Prescription,
+} from "@/shared/lib/types";
 import { useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -29,7 +39,6 @@ import { Checkbox } from "@/shared/ui/checkbox";
 import { NumberField } from "@/shared/components/NumField";
 import { PlateRow } from "@/shared/components/PlateRow";
 import { barWeightFor } from "@/domain/training/plates";
-import type { LoggedSet, ActiveWorkout, EffortKind, Prescription } from "@/shared/lib/types";
 import type { SetWorkoutSheet } from "@/features/workout/workout-state";
 import { fieldOf, repsOf, weightOf, type SetField } from "@/features/workout/workout-set-fields";
 
@@ -73,11 +82,7 @@ export function ExerciseBlock({
   setWorkoutSheet,
 }: ExerciseBlockProps) {
   const { t } = useTranslation();
-  const effortLabels = useEffortLabels();
-  const metadata = useExerciseMetadataLabels();
   const appState = useStore((state) => state.appState);
-  const working = useWorkoutTimer((state) => state.work);
-  const [setKeys] = useState(() => new Map<string, string>());
 
   if (!appState.active) {
     return null;
@@ -85,20 +90,6 @@ export function ExerciseBlock({
 
   const A: ActiveWorkout = appState.active;
   const entry = A.entries[entryIdx];
-
-  const setKeyFor = (position: number) => {
-    const mapKey = `${entry.id}:${position}`;
-    const existing = setKeys.get(mapKey);
-
-    if (existing) {
-      return existing;
-    }
-
-    const key = `${entry.id}-set-${setKeys.size}`;
-    setKeys.set(mapKey, key);
-
-    return key;
-  };
 
   const ex = exOr(entry.id);
   const mode = modeOf({ ...entry.target, id: entry.id });
@@ -115,9 +106,76 @@ export function ExerciseBlock({
   // What the progression policy decided for this session, and why (issue #17). Computed when
   // the session was built so the reason matches the numbers already in the rows.
   const plan = entry.plan;
-  // A bodyweight set has no weight to type, so the column is not there (issue #32) — one
-  // stepper instead of two, which is the whole point of the flag. Adding a belt weight in the
-  // config brings it back, now labelled as the addition it is.
+
+  return (
+    <>
+      <Media exercise={ex} key={entry.id} compact={compact} minimizable />
+      <div className="mb-1.5 flex items-center justify-between gap-3">
+        <div
+          className={`${compact ? "text-lg" : "text-xl"} leading-tight font-semibold tracking-tight capitalize`}
+        >
+          {ex.n}
+        </div>
+        <Button
+          variant="circle"
+          className="flex size-11 flex-none items-center justify-center active:scale-95 sm:size-9"
+          aria-label={t("common.details", "Details")}
+          onClick={() => setWorkoutSheet({ type: "detail", exercise: ex })}
+        >
+          <Icon name="info" />
+        </Button>
+      </div>
+      <ExerciseBadges
+        cardio={cardio}
+        timed={timed}
+        entry={entry}
+        ex={ex}
+        best={best}
+        appState={appState}
+      />
+      {last && (
+        <div className="mb-1 text-sm leading-snug text-muted-foreground">
+          {t("workout.lastTime", "Last time")} ({fmtDate(t, last.d)}):{" "}
+          {last.sets.map((s) => setLabel(entry.id, s, last.target)).join(", ")}
+        </div>
+      )}
+      {plan && plan.why && plan.kind !== "off" && (
+        <div
+          className={`my-1.5 flex items-start gap-2 text-sm leading-snug ${plan.kind === "deload" ? "text-warning" : "text-primary"}`}
+        >
+          <Icon
+            name={
+              plan.kind === "up" ? "arrowUp" : plan.kind === "deload" ? "arrowDown" : "lightbulb"
+            }
+          />
+          <span>{translatedReason(t, plan.why)}</span>
+        </div>
+      )}
+      <LoggedSetTable
+        entry={entry}
+        appState={appState}
+        mode={mode}
+        onField={onField}
+        onStartTimed={onStartTimed}
+        onToggle={onToggle}
+        onRemoveSet={onRemoveSet}
+        onAddSet={onAddSet}
+        onToggleWarmup={onToggleWarmup}
+      />
+    </>
+  );
+}
+
+function exerciseColumns(
+  entry: ActiveEntry,
+  appState: AppState,
+  mode: Mode,
+  t: TFunction,
+  effortLabels: ReturnType<typeof useEffortLabels>,
+) {
+  const cardio = mode === "cardio";
+  const timed = mode === "time";
+  const ex = exOr(entry.id);
   const cfg = { ...entry.target, id: entry.id };
   const bw = !cardio && isBw(cfg);
   const barbell = !bw && isBarbellEq(ex);
@@ -181,6 +239,58 @@ export function ExerciseBlock({
           opt: true,
           hd: kind === "rir" ? effortLabels.rir : effortLabels.rpe,
         };
+
+  return { col1, col2, col3, plateWeight, hasWarmup };
+}
+
+type LoggedSetTableProps = Pick<
+  ExerciseBlockProps,
+  "onField" | "onStartTimed" | "onToggle" | "onRemoveSet" | "onAddSet" | "onToggleWarmup"
+> & {
+  entry: ActiveEntry;
+  appState: AppState;
+  mode: Mode;
+};
+
+function LoggedSetTable({
+  entry,
+  appState,
+  mode,
+  onField,
+  onStartTimed,
+  onToggle,
+  onRemoveSet,
+  onAddSet,
+  onToggleWarmup,
+}: LoggedSetTableProps) {
+  const { t } = useTranslation();
+  const effortLabels = useEffortLabels();
+  const ex = exOr(entry.id);
+  const timed = mode === "time";
+  const working = useWorkoutTimer((state) => state.work);
+  const [setKeys] = useState(() => new Map<string, string>());
+
+  const setKeyFor = (position: number) => {
+    const mapKey = `${entry.id}:${position}`;
+    const existing = setKeys.get(mapKey);
+
+    if (existing) {
+      return existing;
+    }
+
+    const key = `${entry.id}-set-${setKeys.size}`;
+    setKeys.set(mapKey, key);
+
+    return key;
+  };
+
+  const { col1, col2, col3, plateWeight, hasWarmup } = exerciseColumns(
+    entry,
+    appState,
+    mode,
+    t,
+    effortLabels,
+  );
 
   // The effort column walks its own scale — see stepEffort. Weight and reps step up from 0
   // with no ceiling, as they always did.
@@ -249,157 +359,139 @@ export function ExerciseBlock({
   );
 
   return (
-    <>
-      <Media exercise={ex} key={entry.id} compact={compact} minimizable />
-      <div className="mb-1.5 flex items-center justify-between gap-3">
-        <div
-          className={`${compact ? "text-lg" : "text-xl"} leading-tight font-semibold tracking-tight capitalize`}
-        >
-          {ex.n}
-        </div>
-        <Button
-          variant="circle"
-          className="flex size-11 flex-none items-center justify-center active:scale-95 sm:size-9"
-          aria-label={t("common.details", "Details")}
-          onClick={() => setWorkoutSheet({ type: "detail", exercise: ex })}
-        >
-          <Icon name="info" />
-        </Button>
+    <div className="mt-2.5 rounded-lg bg-card p-4">
+      {/* the header carries the same eff3 sizing as the rows, or the labels drift off their columns */}
+      <div
+        className={`hidden items-center gap-2 pb-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase sm:flex ${col3 ? "gap-1.5" : ""}`}
+      >
+        <span className="w-6 flex-none" />
+        <span className={`${col3 ? "flex-1" : "flex-1"} text-center`}>{col1.hd}</span>
+        {col2 && <span className="flex-1 text-center">{col2.hd}</span>}
+        {col3 && <span className="flex-1 text-center">{col3.hd}</span>}
+        {timed && <span className="w-7.5 flex-none" />}
+        <span className="w-7.5 flex-none" />
       </div>
-      <div className="mb-2 flex flex-wrap items-center gap-1.5">
-        {cardio && (
-          <span className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
-            <Icon name="figureRun" />
-            {t("workout.type.cardio", "Cardio")}
-          </span>
-        )}
-        {/* You log the total; this is the split, so the set in front of you is unambiguous
-          without the rep count having to mean two different things (issue #31). */}
-        {!cardio && !timed && isPerSide(cfg) && (
-          <span className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary normal-case">
-            <Icon name="shuffle" />
-            {t("exercise.measurement.perSide", "{{value}} per side", {
-              value: fmtNum(sideReps(repsOf(entry.sets.find((set) => !set.done) ?? entry.sets[0]))),
-            })}
-          </span>
-        )}
-        {(ex.tg || ex.bp) && (
-          <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-foreground/60 capitalize">
-            {metadata.muscle(ex.tg || ex.bp)}
-          </span>
-        )}
-        {ex.eq && (
-          <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-foreground/60 capitalize">
-            {metadata.equipment(ex.eq)}
-          </span>
-        )}
-        {best > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-foreground/60 normal-case">
-            {t("exercise.best", "Best:")} {fmtNum(best)} {appState.unit}
-          </span>
-        )}
-      </div>
-      {last && (
-        <div className="mb-1 text-sm leading-snug text-muted-foreground">
-          {t("workout.lastTime", "Last time")} ({fmtDate(t, last.d)}):{" "}
-          {last.sets.map((s) => setLabel(entry.id, s, last.target)).join(", ")}
-        </div>
-      )}
-      {plan && plan.why && plan.kind !== "off" && (
+      {entry.sets.map((s, index) => (
         <div
-          className={`my-1.5 flex items-start gap-2 text-sm leading-snug ${plan.kind === "deload" ? "text-warning" : "text-primary"}`}
+          // Sets are only appended or removed from the end, so the position is a stable
+          // identity. Do not derive keys from values: typing or checking a set must not
+          // remount its NumberField and discard its local input draft.
+          key={setKeyFor(index)}
+          className={`relative grid grid-cols-2 gap-2 py-3 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-border/60 first:before:hidden sm:flex sm:items-center sm:py-2 sm:before:left-8 ${col3 ? "sm:gap-1.5" : ""}`}
         >
-          <Icon
-            name={
-              plan.kind === "up" ? "arrowUp" : plan.kind === "deload" ? "arrowDown" : "lightbulb"
-            }
-          />
-          <span>{translatedReason(t, plan.why)}</span>
-        </div>
-      )}
-      <div className="mt-2.5 rounded-lg bg-card p-4">
-        {/* the header carries the same eff3 sizing as the rows, or the labels drift off their columns */}
-        <div
-          className={`hidden items-center gap-2 pb-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase sm:flex ${col3 ? "gap-1.5" : ""}`}
-        >
-          <span className="w-6 flex-none" />
-          <span className={`${col3 ? "flex-1" : "flex-1"} text-center`}>{col1.hd}</span>
-          {col2 && <span className="flex-1 text-center">{col2.hd}</span>}
-          {col3 && <span className="flex-1 text-center">{col3.hd}</span>}
-          {timed && <span className="w-7.5 flex-none" />}
-          <span className="w-7.5 flex-none" />
-        </div>
-        {entry.sets.map((s, index) => (
           <div
-            // Sets are only appended or removed from the end, so the position is a stable
-            // identity. Do not derive keys from values: typing or checking a set must not
-            // remount its NumberField and discard its local input draft.
-            key={setKeyFor(index)}
-            className={`relative grid grid-cols-2 gap-2 py-3 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-border/60 first:before:hidden sm:flex sm:items-center sm:py-2 sm:before:left-8 ${col3 ? "sm:gap-1.5" : ""}`}
+            className={`col-span-2 flex size-6 flex-none items-center justify-center rounded-full text-xs font-medium text-foreground/60 transition-colors duration-140 sm:col-span-1 ${
+              s.done
+                ? "bg-primary text-primary-foreground"
+                : isWarmup(s)
+                  ? "border border-dashed border-foreground/40"
+                  : "bg-muted"
+            }`}
+            title={isWarmup(s) ? t("workout.warmupSet", "Warm-up set") : undefined}
           >
-            <div
-              className={`col-span-2 flex size-6 flex-none items-center justify-center rounded-full text-xs font-medium text-foreground/60 transition-colors duration-140 sm:col-span-1 ${
-                s.done
-                  ? "bg-primary text-primary-foreground"
-                  : isWarmup(s)
-                    ? "border border-dashed border-foreground/40"
-                    : "bg-muted"
-              }`}
-              title={isWarmup(s) ? t("workout.warmupSet", "Warm-up set") : undefined}
-            >
-              {index + 1}
-            </div>
-            {cell(s, index, col1, "w")}
-            {col2 && cell(s, index, col2, "r")}
-            {col3 && cell(s, index, col3, "eff")}
-            {/* A timed set is started, not typed: the timer counts the hold down and checks the
-            set off itself. The checkbox stays for anyone who timed it on their own watch. */}
-            {timed && (
-              <Button
-                variant="circle"
-                className="absolute top-2.5 right-10 flex size-11 flex-none items-center justify-center sm:static sm:size-7.5"
-                aria-label={t("progression.startSet", "Start set")}
-                disabled={s.done || !!working}
-                onClick={() => onStartTimed(index)}
-              >
-                <Icon name="play" className="text-sm text-primary" />
-              </Button>
-            )}
-            <Checkbox
-              aria-label={`${ex.n}, ${t("exercise.sets", "Sets")} ${index + 1}, ${t("common.done", "Done")}`}
-              checked={s.done}
-              className="absolute top-3 right-0 size-6 sm:relative sm:top-auto sm:right-auto sm:size-4"
-              onCheckedChange={() => onToggle(index)}
-            />
+            {index + 1}
           </div>
-        ))}
-        <div className="h-2" />
-        {plateWeight > 0 && <PlateRow weight={plateWeight} />}
-        <div className="mt-2.5 flex flex-wrap items-center gap-3">
-          <Button size="sm" disabled={entry.sets.length <= 1} onClick={onRemoveSet}>
-            <Icon name="minus" />
-            {t("workout.removeSet", "Remove set")}
-          </Button>
-          <Button size="sm" onClick={onAddSet}>
-            <Icon name="plus" />
-            {t("workout.addSet", "Add set")}
-          </Button>
-          {mode === "reps" && (
+          {cell(s, index, col1, "w")}
+          {col2 && cell(s, index, col2, "r")}
+          {col3 && cell(s, index, col3, "eff")}
+          {/* A timed set is started, not typed: the timer counts the hold down and checks the
+            set off itself. The checkbox stays for anyone who timed it on their own watch. */}
+          {timed && (
             <Button
-              size="sm"
-              variant={hasWarmup ? "default" : "ghost"}
-              onClick={onToggleWarmup}
-              title={t(
-                "workout.warmupRampDescription",
-                "Insert a percentage ramp (40% × 8 · 60% × 5 · 80% × 3) before your work sets",
-              )}
+              variant="circle"
+              className="absolute top-2.5 right-10 flex size-11 flex-none items-center justify-center sm:static sm:size-7.5"
+              aria-label={t("progression.startSet", "Start set")}
+              disabled={s.done || !!working}
+              onClick={() => onStartTimed(index)}
             >
-              <Icon name="flame" />
-              {t("workout.warmup", "Warm-up")}
+              <Icon name="play" className="text-sm text-primary" />
             </Button>
           )}
+          <Checkbox
+            aria-label={`${ex.n}, ${t("exercise.sets", "Sets")} ${index + 1}, ${t("common.done", "Done")}`}
+            checked={s.done}
+            className="absolute top-3 right-0 size-6 sm:relative sm:top-auto sm:right-auto sm:size-4"
+            onCheckedChange={() => onToggle(index)}
+          />
         </div>
+      ))}
+      <div className="h-2" />
+      {plateWeight > 0 && <PlateRow weight={plateWeight} />}
+      <div className="mt-2.5 flex flex-wrap items-center gap-3">
+        <Button size="sm" disabled={entry.sets.length <= 1} onClick={onRemoveSet}>
+          <Icon name="minus" />
+          {t("workout.removeSet", "Remove set")}
+        </Button>
+        <Button size="sm" onClick={onAddSet}>
+          <Icon name="plus" />
+          {t("workout.addSet", "Add set")}
+        </Button>
+        {mode === "reps" && (
+          <Button
+            size="sm"
+            variant={hasWarmup ? "default" : "ghost"}
+            onClick={onToggleWarmup}
+            title={t(
+              "workout.warmupRampDescription",
+              "Insert a percentage ramp (40% × 8 · 60% × 5 · 80% × 3) before your work sets",
+            )}
+          >
+            <Icon name="flame" />
+            {t("workout.warmup", "Warm-up")}
+          </Button>
+        )}
       </div>
-    </>
+    </div>
+  );
+}
+
+interface ExerciseBadgesProps {
+  cardio: boolean;
+  timed: boolean;
+  entry: ActiveEntry;
+  ex: CatalogExercise;
+  best: number;
+  appState: AppState;
+}
+
+function ExerciseBadges({ cardio, timed, entry, ex, best, appState }: ExerciseBadgesProps) {
+  const metadata = useExerciseMetadataLabels();
+  const cfg = { ...entry.target, id: entry.id };
+  const { t } = useTranslation();
+
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-1.5">
+      {cardio && (
+        <span className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
+          <Icon name="figureRun" />
+          {t("workout.type.cardio", "Cardio")}
+        </span>
+      )}
+      {/* You log the total; this is the split, so the set in front of you is unambiguous
+          without the rep count having to mean two different things (issue #31). */}
+      {!cardio && !timed && isPerSide(cfg) && (
+        <span className="inline-flex items-center gap-1 rounded-sm bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary normal-case">
+          <Icon name="shuffle" />
+          {t("exercise.measurement.perSide", "{{value}} per side", {
+            value: fmtNum(sideReps(repsOf(entry.sets.find((set) => !set.done) ?? entry.sets[0]))),
+          })}
+        </span>
+      )}
+      {(ex.tg || ex.bp) && (
+        <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-foreground/60 capitalize">
+          {metadata.muscle(ex.tg || ex.bp)}
+        </span>
+      )}
+      {ex.eq && (
+        <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-foreground/60 capitalize">
+          {metadata.equipment(ex.eq)}
+        </span>
+      )}
+      {best > 0 && (
+        <span className="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-foreground/60 normal-case">
+          {t("exercise.best", "Best:")} {fmtNum(best)} {appState.unit}
+        </span>
+      )}
+    </div>
   );
 }

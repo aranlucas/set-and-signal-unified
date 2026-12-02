@@ -159,9 +159,7 @@ const appState = z
     }
   });
 
-const backupEnvelope = z
-  .object({ history: z.array(z.unknown()).max(20000).optional() })
-  .passthrough();
+const backupEnvelope = z.looseObject({ history: z.array(z.unknown()).max(20000).optional() });
 
 const unsupportedState = "This isn't a Fivefold backup.";
 

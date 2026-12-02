@@ -355,8 +355,8 @@ export class TrainingSync {
       const operationId = changes[0].operationId;
       const payload = changes.map(({ key, expected, value }) => ({ key, expected, value }));
       // Each batch assumes the preceding batch committed; parallel writes break revisions.
-      // eslint-disable-next-line no-await-in-loop
-      await client.mutation(commit, { changes: payload, operationId });
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      await client.mutation(commit, { changes: payload, operationId }); // eslint-disable-line no-await-in-loop -- Each operation depends on the previous one.
 
       if (this.closed) {
         return;

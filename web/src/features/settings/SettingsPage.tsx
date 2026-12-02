@@ -1,3 +1,4 @@
+import type { User, SheetClose } from "@/shared/lib/types";
 import { GarminPanel } from "@/features/garmin/GarminPanel";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,6 @@ import { Button } from "@/shared/ui/button";
 import ConfirmDialog from "@/shared/components/ConfirmDialog";
 import type { ConfirmDialogOptions } from "@/shared/components/ConfirmDialog";
 import RegistrationDialog from "@/shared/components/RegistrationDialog";
-import type { SheetClose } from "@/shared/lib/types";
 import { toast } from "@/shared/lib/toast";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 
@@ -75,116 +75,13 @@ function SettingsContent() {
       </PageHeader>
 
       {/* ---------- account (demo and mobile builds have nothing to sign in to) ---------- */}
-      <Section
-        title={
-          MOBILE
-            ? t("mobile.yourData", "Your data")
-            : DEMO
-              ? t("account.demo.title", "Demo")
-              : t("settings.account", "Account")
-        }
-      >
-        {MOBILE ? (
-          <>
-            <Row
-              icon="lock"
-              iconTint="var(--primary)"
-              title={t("mobile.allDataStaysPhone", "All data stays on this phone")}
-              subtitle={t(
-                "mobile.noAccountNoCloudBack",
-                "No account, no cloud — back it up anytime with Export below.",
-              )}
-            />
-            <Row
-              icon="rocket"
-              iconTint="var(--system-indigo)"
-              title={t("account.selfHostTitle", "Self-host Set & Signal")}
-              subtitle={t(
-                "account.selfHostDescription",
-                "Passkey sign-in, sync across your devices, your own data.",
-              )}
-              accessory="chevron"
-              onClick={() => window.open(REPO, "_blank", "noopener")}
-            />
-          </>
-        ) : DEMO ? (
-          <>
-            <Row
-              icon="sparkles"
-              iconTint="var(--primary)"
-              title={t("account.demo.activeTitle", "You’re in the demo")}
-              subtitle={t(
-                "account.demo.activeDescription",
-                "Example data, stored only in this browser — change anything you like.",
-              )}
-            />
-            <Row
-              icon="reset"
-              iconTint="var(--system-blue)"
-              title={t("account.demo.reset", "Reset demo data")}
-              accessory="chevron"
-              onClick={() =>
-                requestConfirmation({
-                  title: t("account.demo.resetPrompt", "Reset demo data?"),
-                  description: t(
-                    "account.demo.resetDescription",
-                    "Puts the example plan, workouts and weigh-ins back the way they started.",
-                  ),
-                  confirmLabel: t("common.reset", "Reset"),
-                  onConfirm: async () => {
-                    await resetDemo();
-                    void navigate({ to: "/home" }).catch(console.error);
-                    toast(t("account.demo.resetSuccess", "Demo data reset"));
-                  },
-                })
-              }
-            />
-            <Row
-              icon="rocket"
-              iconTint="var(--system-indigo)"
-              title={t("account.selfHostTitle", "Self-host Set & Signal")}
-              subtitle={t(
-                "account.selfHostDescription",
-                "Passkey sign-in, sync across your devices, your own data.",
-              )}
-              accessory="chevron"
-              onClick={() => window.open(REPO, "_blank", "noopener")}
-            />
-          </>
-        ) : user ? (
-          <UserRows requestConfirmation={requestConfirmation} />
-        ) : webauthnOK() ? (
-          <>
-            <Row
-              icon="sparkles"
-              iconTint="var(--primary)"
-              title={t("settings.createPasskeyProfile", "Create passkey profile")}
-              subtitle={t(
-                "account.dataSeparationDescription",
-                "Keeps your data safe and separate per person.",
-              )}
-              accessory="chevron"
-              onClick={() => setRegistrationOpen(true)}
-            />
-            <Row
-              icon="person"
-              iconTint="var(--system-blue)"
-              title={t("account.signPasskey", "Sign in with passkey")}
-              accessory="chevron"
-              onClick={() => void signInHere()}
-            />
-          </>
-        ) : (
-          <Row
-            icon="lock"
-            iconTint="var(--system-grey)"
-            title={t(
-              "settings.passkeysNotSupportedBrowser",
-              "Passkeys not supported in this browser.",
-            )}
-          />
-        )}
-      </Section>
+      <AccountSettings
+        requestConfirmation={requestConfirmation}
+        resetDemo={resetDemo}
+        user={user}
+        setRegistrationOpen={setRegistrationOpen}
+        signInHere={signInHere}
+      />
       {!user && !DEMO && !MOBILE && (
         <p className="-mt-4.5 mb-5.5 px-1 pt-2 text-sm leading-snug text-foreground/60">
           {t("account.guestModeDescription", "Guest mode — data lives only in this browser.")}
@@ -239,4 +136,136 @@ function SettingsContent() {
 
 export default function Settings() {
   return <SettingsContent />;
+}
+
+interface AccountSettingsProps {
+  requestConfirmation: (options: ConfirmDialogOptions) => void;
+  resetDemo: () => Promise<void>;
+  user: User | null;
+  setRegistrationOpen: (value: boolean) => void;
+  signInHere: () => Promise<void>;
+}
+
+function AccountSettings({
+  requestConfirmation,
+  resetDemo,
+  user,
+  setRegistrationOpen,
+  signInHere,
+}: AccountSettingsProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+
+  return (
+    <Section
+      title={
+        MOBILE
+          ? t("mobile.yourData", "Your data")
+          : DEMO
+            ? t("account.demo.title", "Demo")
+            : t("settings.account", "Account")
+      }
+    >
+      {MOBILE ? (
+        <>
+          <Row
+            icon="lock"
+            iconTint="var(--primary)"
+            title={t("mobile.allDataStaysPhone", "All data stays on this phone")}
+            subtitle={t(
+              "mobile.noAccountNoCloudBack",
+              "No account, no cloud — back it up anytime with Export below.",
+            )}
+          />
+          <Row
+            icon="rocket"
+            iconTint="var(--system-indigo)"
+            title={t("account.selfHostTitle", "Self-host Set & Signal")}
+            subtitle={t(
+              "account.selfHostDescription",
+              "Passkey sign-in, sync across your devices, your own data.",
+            )}
+            accessory="chevron"
+            onClick={() => window.open(REPO, "_blank", "noopener")}
+          />
+        </>
+      ) : DEMO ? (
+        <>
+          <Row
+            icon="sparkles"
+            iconTint="var(--primary)"
+            title={t("account.demo.activeTitle", "You’re in the demo")}
+            subtitle={t(
+              "account.demo.activeDescription",
+              "Example data, stored only in this browser — change anything you like.",
+            )}
+          />
+          <Row
+            icon="reset"
+            iconTint="var(--system-blue)"
+            title={t("account.demo.reset", "Reset demo data")}
+            accessory="chevron"
+            onClick={() =>
+              requestConfirmation({
+                title: t("account.demo.resetPrompt", "Reset demo data?"),
+                description: t(
+                  "account.demo.resetDescription",
+                  "Puts the example plan, workouts and weigh-ins back the way they started.",
+                ),
+                confirmLabel: t("common.reset", "Reset"),
+                onConfirm: async () => {
+                  await resetDemo();
+                  void navigate({ to: "/home" }).catch(console.error);
+                  toast(t("account.demo.resetSuccess", "Demo data reset"));
+                },
+              })
+            }
+          />
+          <Row
+            icon="rocket"
+            iconTint="var(--system-indigo)"
+            title={t("account.selfHostTitle", "Self-host Set & Signal")}
+            subtitle={t(
+              "account.selfHostDescription",
+              "Passkey sign-in, sync across your devices, your own data.",
+            )}
+            accessory="chevron"
+            onClick={() => window.open(REPO, "_blank", "noopener")}
+          />
+        </>
+      ) : user ? (
+        <UserRows requestConfirmation={requestConfirmation} />
+      ) : webauthnOK() ? (
+        <>
+          <Row
+            icon="sparkles"
+            iconTint="var(--primary)"
+            title={t("settings.createPasskeyProfile", "Create passkey profile")}
+            subtitle={t(
+              "account.dataSeparationDescription",
+              "Keeps your data safe and separate per person.",
+            )}
+            accessory="chevron"
+            onClick={() => setRegistrationOpen(true)}
+          />
+          <Row
+            icon="person"
+            iconTint="var(--system-blue)"
+            title={t("account.signPasskey", "Sign in with passkey")}
+            accessory="chevron"
+            onClick={() => void signInHere()}
+          />
+        </>
+      ) : (
+        <Row
+          icon="lock"
+          iconTint="var(--system-grey)"
+          title={t(
+            "settings.passkeysNotSupportedBrowser",
+            "Passkeys not supported in this browser.",
+          )}
+        />
+      )}
+    </Section>
+  );
 }

@@ -94,33 +94,6 @@ export default function HomeStrengthSetupSheet() {
   const close = () => navigate({ to: "/home", replace: true, resetScroll: false });
   const stepLabel = t("startingSetup.step", "Step {{current}} of 3", { current: step + 1 });
 
-  const experienceOptions = [
-    {
-      ...EXPERIENCE_OPTIONS[0],
-      title: t("startingSetup.experience.newTitle", "New to barbell lifting"),
-      description: t(
-        "startingSetup.experience.newDescription",
-        "Start light, learn the movements, and leave room to progress.",
-      ),
-    },
-    {
-      ...EXPERIENCE_OPTIONS[1],
-      title: t("startingSetup.experience.someTitle", "I’ve lifted before"),
-      description: t(
-        "startingSetup.experience.someDescription",
-        "Use a conservative baseline near the bottom of common starting ranges.",
-      ),
-    },
-    {
-      ...EXPERIENCE_OPTIONS[2],
-      title: t("startingSetup.experience.confidentTitle", "I know my current numbers"),
-      description: t(
-        "startingSetup.experience.confidentDescription",
-        "Replace the suggestions with loads you could lift for 10 clean reps.",
-      ),
-    },
-  ];
-
   const liftRows = [
     {
       ...STARTING_STRENGTH_LIFTS[0],
@@ -141,24 +114,6 @@ export default function HomeStrengthSetupSheet() {
     {
       ...STARTING_STRENGTH_LIFTS[4],
       label: t("startingSetup.lift.deadlift", "Deadlift"),
-    },
-  ];
-
-  const firstWeek = [
-    {
-      day: t("startingSetup.day.monday", "Monday"),
-      workout: "A",
-      exercises: t("startingSetup.workoutAExercises", "Squat · Bench · Row"),
-    },
-    {
-      day: t("startingSetup.day.wednesday", "Wednesday"),
-      workout: "B",
-      exercises: t("startingSetup.workoutBExercises", "Squat · Press · Deadlift"),
-    },
-    {
-      day: t("startingSetup.day.friday", "Friday"),
-      workout: "A",
-      exercises: t("startingSetup.workoutAExercises", "Squat · Bench · Row"),
     },
   ];
 
@@ -250,54 +205,7 @@ export default function HomeStrengthSetupSheet() {
 
           <div className="grow py-6">
             {step === 0 && (
-              <section>
-                <div className="mb-5 flex size-12 items-center justify-center rounded-lg bg-primary/15 text-2xl text-primary">
-                  <Icon name="figureStrength" />
-                </div>
-                <h2 className="text-3xl leading-tight font-semibold tracking-tight">
-                  {t("startingSetup.howStrong", "How strong are you right now?")}
-                </h2>
-                <p className="mt-2 mb-5 text-base leading-snug text-foreground/60">
-                  {t(
-                    "startingSetup.howStrongDescription",
-                    "Pick the closest match. You’ll review every suggested weight before anything is saved.",
-                  )}
-                </p>
-                <div className="grid gap-2">
-                  {experienceOptions.map((option) => {
-                    const selected = experience === option.value;
-
-                    return (
-                      <Button
-                        variant="tile"
-                        size="block"
-                        type="button"
-                        key={option.value}
-                        aria-pressed={selected}
-                        className="flex w-full items-start text-left"
-                        onClick={() => chooseExperience(option.value)}
-                      >
-                        <span
-                          className={cn(
-                            "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-lg text-foreground/60",
-                            selected && "bg-primary text-primary-foreground",
-                          )}
-                        >
-                          <Icon name={option.icon} />
-                        </span>
-                        <span>
-                          <span className="block text-lg leading-tight font-medium tracking-tight">
-                            {option.title}
-                          </span>
-                          <span className="mt-1 block text-sm leading-snug text-foreground/60">
-                            {option.description}
-                          </span>
-                        </span>
-                      </Button>
-                    );
-                  })}
-                </div>
-              </section>
+              <ExperienceStep experience={experience} chooseExperience={chooseExperience} />
             )}
 
             {step === 1 && (
@@ -381,57 +289,7 @@ export default function HomeStrengthSetupSheet() {
               </section>
             )}
 
-            {step === 2 && (
-              <section>
-                <div className="mb-5 flex size-12 items-center justify-center rounded-lg bg-primary/15 text-2xl text-primary">
-                  <Icon name="calendar" />
-                </div>
-                <h2 className="text-3xl leading-tight font-semibold tracking-tight">
-                  {t("startingSetup.firstWeekReady", "Your first week")}
-                </h2>
-                <p className="mt-2 mb-5 text-base leading-snug text-foreground/60">
-                  {t(
-                    "startingSetup.firstWeekDescription",
-                    "Two simple workouts alternate across Monday, Wednesday, and Friday.",
-                  )}
-                </p>
-
-                <div className="overflow-hidden rounded-xl bg-card">
-                  {firstWeek.map(({ day, workout, exercises }, index) => (
-                    <div
-                      key={day}
-                      className={cn(
-                        "flex items-center gap-3 px-4 py-3.5",
-                        index > 0 && "border-t border-border/60",
-                      )}
-                    >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/15 font-semibold text-primary">
-                        {workout}
-                      </span>
-                      <span className="grow">
-                        <span className="block text-base font-medium">
-                          {day} · {t("startingSetup.workout", "Workout {{workout}}", { workout })}
-                        </span>
-                        <span className="block text-sm text-foreground/60">{exercises}</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-3 rounded-xl bg-primary/10 p-4">
-                  <div className="flex items-center gap-2 font-medium text-primary">
-                    <Icon name="sparkles" />
-                    {t("startingSetup.noMath", "No workout math")}
-                  </div>
-                  <p className="mt-1 text-sm leading-snug text-foreground/60">
-                    {t(
-                      "startingSetup.noMathDescription",
-                      "Your working weights are already set. Complete the reps and Set & Signal will handle the next session.",
-                    )}
-                  </p>
-                </div>
-              </section>
-            )}
+            {step === 2 && <FirstWeekReview />}
           </div>
 
           <div className="pt-3">
@@ -462,5 +320,166 @@ export default function HomeStrengthSetupSheet() {
         </form>
       </SheetContent>
     </Sheet>
+  );
+}
+
+interface ExperienceStepProps {
+  experience: StrengthExperience;
+  chooseExperience: (nextExperience: StrengthExperience) => void;
+}
+
+function ExperienceStep({ experience, chooseExperience }: ExperienceStepProps) {
+  const { t } = useTranslation();
+
+  const experienceOptions = [
+    {
+      ...EXPERIENCE_OPTIONS[0],
+      title: t("startingSetup.experience.newTitle", "New to barbell lifting"),
+      description: t(
+        "startingSetup.experience.newDescription",
+        "Start light, learn the movements, and leave room to progress.",
+      ),
+    },
+    {
+      ...EXPERIENCE_OPTIONS[1],
+      title: t("startingSetup.experience.someTitle", "I’ve lifted before"),
+      description: t(
+        "startingSetup.experience.someDescription",
+        "Use a conservative baseline near the bottom of common starting ranges.",
+      ),
+    },
+    {
+      ...EXPERIENCE_OPTIONS[2],
+      title: t("startingSetup.experience.confidentTitle", "I know my current numbers"),
+      description: t(
+        "startingSetup.experience.confidentDescription",
+        "Replace the suggestions with loads you could lift for 10 clean reps.",
+      ),
+    },
+  ];
+
+  return (
+    <section>
+      <div className="mb-5 flex size-12 items-center justify-center rounded-lg bg-primary/15 text-2xl text-primary">
+        <Icon name="figureStrength" />
+      </div>
+      <h2 className="text-3xl leading-tight font-semibold tracking-tight">
+        {t("startingSetup.howStrong", "How strong are you right now?")}
+      </h2>
+      <p className="mt-2 mb-5 text-base leading-snug text-foreground/60">
+        {t(
+          "startingSetup.howStrongDescription",
+          "Pick the closest match. You’ll review every suggested weight before anything is saved.",
+        )}
+      </p>
+      <div className="grid gap-2">
+        {experienceOptions.map((option) => {
+          const selected = experience === option.value;
+
+          return (
+            <Button
+              variant="tile"
+              size="block"
+              type="button"
+              key={option.value}
+              aria-pressed={selected}
+              className="flex w-full items-start text-left"
+              onClick={() => chooseExperience(option.value)}
+            >
+              <span
+                className={cn(
+                  "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-lg text-foreground/60",
+                  selected && "bg-primary text-primary-foreground",
+                )}
+              >
+                <Icon name={option.icon} />
+              </span>
+              <span>
+                <span className="block text-lg leading-tight font-medium tracking-tight">
+                  {option.title}
+                </span>
+                <span className="mt-1 block text-sm leading-snug text-foreground/60">
+                  {option.description}
+                </span>
+              </span>
+            </Button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function FirstWeekReview() {
+  const { t } = useTranslation();
+
+  const firstWeek = [
+    {
+      day: t("startingSetup.day.monday", "Monday"),
+      workout: "A",
+      exercises: t("startingSetup.workoutAExercises", "Squat · Bench · Row"),
+    },
+    {
+      day: t("startingSetup.day.wednesday", "Wednesday"),
+      workout: "B",
+      exercises: t("startingSetup.workoutBExercises", "Squat · Press · Deadlift"),
+    },
+    {
+      day: t("startingSetup.day.friday", "Friday"),
+      workout: "A",
+      exercises: t("startingSetup.workoutAExercises", "Squat · Bench · Row"),
+    },
+  ];
+
+  return (
+    <section>
+      <div className="mb-5 flex size-12 items-center justify-center rounded-lg bg-primary/15 text-2xl text-primary">
+        <Icon name="calendar" />
+      </div>
+      <h2 className="text-3xl leading-tight font-semibold tracking-tight">
+        {t("startingSetup.firstWeekReady", "Your first week")}
+      </h2>
+      <p className="mt-2 mb-5 text-base leading-snug text-foreground/60">
+        {t(
+          "startingSetup.firstWeekDescription",
+          "Two simple workouts alternate across Monday, Wednesday, and Friday.",
+        )}
+      </p>
+
+      <div className="overflow-hidden rounded-xl bg-card">
+        {firstWeek.map(({ day, workout, exercises }, index) => (
+          <div
+            key={day}
+            className={cn(
+              "flex items-center gap-3 px-4 py-3.5",
+              index > 0 && "border-t border-border/60",
+            )}
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/15 font-semibold text-primary">
+              {workout}
+            </span>
+            <span className="grow">
+              <span className="block text-base font-medium">
+                {day} · {t("startingSetup.workout", "Workout {{workout}}", { workout })}
+              </span>
+              <span className="block text-sm text-foreground/60">{exercises}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 rounded-xl bg-primary/10 p-4">
+        <div className="flex items-center gap-2 font-medium text-primary">
+          <Icon name="sparkles" />
+          {t("startingSetup.noMath", "No workout math")}
+        </div>
+        <p className="mt-1 text-sm leading-snug text-foreground/60">
+          {t(
+            "startingSetup.noMathDescription",
+            "Your working weights are already set. Complete the reps and Set & Signal will handle the next session.",
+          )}
+        </p>
+      </div>
+    </section>
   );
 }

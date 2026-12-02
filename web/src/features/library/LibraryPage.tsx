@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useExerciseMetadataLabels } from "@/shared/hooks/use-exercise-metadata-labels";
@@ -14,16 +15,7 @@ import { Header } from "@/shared/components/Header";
 import Icon from "@/shared/components/Icon";
 import { SpaceBetween } from "@/shared/components/SpaceBetween";
 import { Button } from "@/shared/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/shared/ui/alert-dialog";
+import { DeleteConfirmation, type Confirmation } from "@/shared/components/DeleteConfirmation";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
@@ -51,8 +43,6 @@ type LibrarySheet =
       onDelete?: (() => void) | null;
       routine?: Routine | null;
     };
-
-type Confirmation = { title: string; message: string; onConfirm: () => void };
 
 const isCustomExercise = (exercise: SheetEx): exercise is CustomEx => exercise.custom === true;
 
@@ -342,23 +332,27 @@ function LibrarySheetOverlay({
 }: LibrarySheetOverlayProps) {
   const { t } = useTranslation();
 
+  const confirmDelete = (customExercise: CustomEx) => {
+    setConfirmation({
+      title: t("customExercise.delete", "Delete “{{name}}”?", {
+        name: customExercise.n,
+      }),
+      message: t(
+        "customExercise.willRemovedRoutinesAlreadyLogged",
+        "It will be removed from your routines. Already-logged workouts keep their sets.",
+      ),
+      onConfirm: () => {
+        removeCustomExercise(customExercise);
+        setSheet(null);
+      },
+    });
+  };
+
   return (
     <>
       <Sheet open={sheet !== null} onOpenChange={(open) => !open && setSheet(null)}>
         <SheetContent side="bottom" variant="panel" showCloseButton={false}>
-          <SheetTitle className="sr-only">
-            {sheet?.kind === "detail"
-              ? sheet.exercise.n
-              : sheet?.kind === "add"
-                ? t("exercise.add", "Add “{{exercise}}”", { exercise: sheet.exercise.n })
-                : sheet?.kind === "custom"
-                  ? sheet.existingExercise
-                    ? t("customExercise.editCustomExercise", "Edit custom exercise")
-                    : t("customExercise.createOwnExercise", "Create your own exercise")
-                  : sheet?.kind === "config"
-                    ? sheet.exercise.n
-                    : t("navigation.exercises", "Exercises")}
-          </SheetTitle>
+          <SheetTitle className="sr-only">{librarySheetTitle(sheet, t)}</SheetTitle>
           <div className="mx-auto mt-1.5 mb-3.5 h-1 w-9 rounded-full bg-foreground/20" />
           {sheet?.kind === "detail" && (
             <ExerciseDetail
@@ -372,19 +366,7 @@ function LibrarySheetOverlay({
                 }
 
                 const customExercise = sheet.exercise;
-                setConfirmation({
-                  title: t("customExercise.delete", "Delete “{{name}}”?", {
-                    name: customExercise.n,
-                  }),
-                  message: t(
-                    "customExercise.willRemovedRoutinesAlreadyLogged",
-                    "It will be removed from your routines. Already-logged workouts keep their sets.",
-                  ),
-                  onConfirm: () => {
-                    removeCustomExercise(customExercise);
-                    setSheet(null);
-                  },
-                });
+                confirmDelete(customExercise);
               }}
             />
           )}
@@ -411,19 +393,7 @@ function LibrarySheetOverlay({
                         return;
                       }
 
-                      setConfirmation({
-                        title: t("customExercise.delete", "Delete “{{name}}”?", {
-                          name: customExercise.n,
-                        }),
-                        message: t(
-                          "customExercise.willRemovedRoutinesAlreadyLogged",
-                          "It will be removed from your routines. Already-logged workouts keep their sets.",
-                        ),
-                        onConfirm: () => {
-                          removeCustomExercise(customExercise);
-                          setSheet(null);
-                        },
-                      });
+                      confirmDelete(customExercise);
                     }
                   : undefined
               }
@@ -443,34 +413,23 @@ function LibrarySheetOverlay({
           )}
         </SheetContent>
       </Sheet>
-      <AlertDialog
-        open={confirmation !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setConfirmation(null);
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirmation?.title}</AlertDialogTitle>
-            <AlertDialogDescription>{confirmation?.message}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel", "Cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                const onConfirm = confirmation?.onConfirm;
-                setConfirmation(null);
-                onConfirm?.();
-              }}
-            >
-              {t("common.delete", "Delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteConfirmation confirmation={confirmation} onClose={() => setConfirmation(null)} />
     </>
   );
+}
+
+function librarySheetTitle(sheet: LibrarySheet | null, t: TFunction) {
+  switch (sheet?.kind) {
+    case "detail":
+    case "config":
+      return sheet.exercise.n;
+    case "add":
+      return t("exercise.add", "Add “{{exercise}}”", { exercise: sheet.exercise.n });
+    case "custom":
+      return sheet.existingExercise
+        ? t("customExercise.editCustomExercise", "Edit custom exercise")
+        : t("customExercise.createOwnExercise", "Create your own exercise");
+    case undefined:
+      return t("navigation.exercises", "Exercises");
+  }
 }
