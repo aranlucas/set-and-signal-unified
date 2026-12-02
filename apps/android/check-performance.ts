@@ -136,6 +136,8 @@ const benchmarks = {
     totalSets(active);
 
     for (const lift of ["squat", "bench", "row"] as const) {
+      // Measure the lookup performed by each mounted exercise subscription.
+      // react-doctor-disable-next-line react-doctor/js-index-maps
       active.exercises.find((exercise) => exercise.lift === lift);
       state.history.find((session) => session.exercises.some((exercise) => exercise.lift === lift));
     }

@@ -90,20 +90,8 @@ export default function LineChart({
     tip.style.top = (cy < th + 14 ? Math.min(ch - th - M, cy + 14) : M) + "px";
   }, [height, hover]);
 
-  if (!points || points.length === 0) {
-    return (
-      <div className="px-5 py-11 text-center text-sm leading-snug text-foreground/60">
-        {t("stats.noDataYet", "No data yet")}
-      </div>
-    );
-  }
-
-  const chartHeight = height;
-  const chartPadding = { l: axes ? 34 : 8, r: 12, t: 10, b: axes ? 22 : 8 };
-  const single = points.length === 1;
-  const plottedPoints = single ? [points[0], points[0]] : points;
-  const firstPoint = plottedPoints.at(0);
-  const finalPoint = plottedPoints.at(-1);
+  const firstPoint = points?.at(0);
+  const finalPoint = points?.at(-1);
 
   if (!firstPoint || !finalPoint) {
     return (
@@ -113,23 +101,11 @@ export default function LineChart({
     );
   }
 
-  const yValues = plottedPoints.map((point) => point.y);
-  let minY = Math.min(...yValues);
-  let maxY = Math.max(...yValues);
-
-  if (goal !== null && isFinite(goal)) {
-    minY = Math.min(minY, goal);
-    maxY = Math.max(maxY, goal);
-  }
-
-  if (minY === maxY) {
-    minY -= 1;
-    maxY += 1;
-  }
-
-  const yPadding = (maxY - minY) * 0.12;
-  minY -= yPadding;
-  maxY += yPadding;
+  const chartHeight = height;
+  const chartPadding = axes ? { l: 34, r: 12, t: 10, b: 22 } : { l: 8, r: 12, t: 10, b: 8 };
+  const single = points.length === 1;
+  const plottedPoints = single ? [firstPoint, firstPoint] : points;
+  const { minY, maxY } = chartYBounds(plottedPoints, goal);
   const firstTimestamp = firstPoint.t;
   const lastTimestamp = finalPoint.t || firstTimestamp + 1;
 
@@ -149,6 +125,202 @@ export default function LineChart({
     );
   };
 
+  const gridlines = chartGridlines({
+    axes,
+    maxY,
+    minY,
+    yPosition,
+    chartPadding,
+    firstTimestamp,
+    lastTimestamp,
+    monthsShort,
+    single,
+    xPosition,
+    chartHeight,
+  });
+
+  const polylinePoints = plottedPoints
+    .map((point) => xPosition(point.t).toFixed(1) + "," + yPosition(point.y).toFixed(1))
+    .join(" ");
+
+  const hoverPoints = points.map((point) => ({
+    x: xPosition(point.t),
+    y: yPosition(point.y),
+    iso: point.d || isoOf(new Date(point.t)),
+    v: point.y,
+    note: point.note,
+  }));
+
+  const onMove = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+    const c = "touches" in e ? e.touches[0] : e;
+
+    if (!c || !("clientX" in c)) {
+      return;
+    } // runtime guard kept from JS: synthetic events can lack clientX
+
+    const svg = svgRef.current;
+
+    if (!svg) {
+      return;
+    }
+
+    const r = svg.getBoundingClientRect();
+    const w = r.width || VIEWBOX_WIDTH;
+    const vx = ((c.clientX - r.left) / w) * VIEWBOX_WIDTH;
+    const closest = nearestPoint(hoverPoints, vx);
+
+    if (closest) {
+      setHover(closest);
+    }
+  };
+
+  return (
+    // The chart surface needs pointer and touch events to update its hover tooltip.
+    <div
+      className="relative touch-pan-y"
+      role="application"
+      aria-label={t("chart.interactiveLabel", "Interactive chart")}
+      ref={wrapRef}
+      onMouseMove={onMove}
+      onMouseDown={onMove}
+      onMouseLeave={() => setHover(null)}
+      onTouchStart={onMove}
+      onTouchMove={onMove}
+    >
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${VIEWBOX_WIDTH} ${chartHeight}`}
+        preserveAspectRatio="none"
+        className="aspect-(--chart-ratio)"
+        style={{ "--chart-ratio": `${VIEWBOX_WIDTH}/${chartHeight}` }}
+      >
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={color} stopOpacity=".28" />
+            <stop offset="1" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {gridlines}
+        {goal !== null && isFinite(goal) && (
+          <>
+            <line
+              x1={chartPadding.l}
+              y1={yPosition(goal)}
+              x2={VIEWBOX_WIDTH - chartPadding.r}
+              y2={yPosition(goal)}
+              stroke="var(--warning)"
+              strokeWidth="1.6"
+              strokeDasharray="7 4"
+            />
+            <text
+              x={VIEWBOX_WIDTH - chartPadding.r - 2}
+              y={yPosition(goal) - 5}
+              textAnchor="end"
+              fontSize="9.5"
+              fontWeight="700"
+              fill="var(--warning)"
+            >
+              {fmtNum(goal)}
+            </text>
+          </>
+        )}
+        <polygon
+          points={`${chartPadding.l},${chartHeight - chartPadding.b} ${polylinePoints} ${xPosition(finalPoint.t).toFixed(1)},${chartHeight - chartPadding.b}`}
+          fill={`url(#${gradientId})`}
+        />
+        <polyline
+          points={polylinePoints}
+          fill="none"
+          stroke={color}
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        {plottedPoints.map((point) =>
+          point.m == null ? null : (
+            <circle
+              key={"m" + point.t}
+              cx={xPosition(point.t)}
+              cy={yPosition(point.y)}
+              r={2.4 + point.m * 3}
+              fill={color}
+              opacity={0.3 + point.m * 0.7}
+            />
+          ),
+        )}
+        <circle cx={xPosition(finalPoint.t)} cy={yPosition(finalPoint.y)} r="4" fill={color} />
+        {hover && (
+          <g>
+            <line
+              x1={hover.x}
+              y1={chartPadding.t}
+              x2={hover.x}
+              y2={chartHeight - chartPadding.b}
+              stroke="var(--foreground-subtle)"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+            />
+            <line
+              x1={chartPadding.l}
+              y1={hover.y}
+              x2={VIEWBOX_WIDTH - chartPadding.r}
+              y2={hover.y}
+              stroke="var(--foreground-subtle)"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+            />
+            <circle
+              cx={hover.x}
+              cy={hover.y}
+              r="5"
+              fill={color}
+              stroke="var(--background)"
+              strokeWidth="2"
+            />
+          </g>
+        )}
+      </svg>
+      {hover && (
+        <div
+          className="pointer-events-none absolute top-0 left-0 max-w-full overflow-hidden rounded-sm bg-muted px-2.5 py-1 text-xs font-medium text-ellipsis whitespace-nowrap shadow-md"
+          ref={tipRef}
+        >
+          {fmtDate(t, hover.iso, true)} · {fmtNum(hover.v)}
+          {unit ? " " + unit : ""}
+          {hover.note ? " · " + hover.note : ""}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface ChartGridOptions {
+  axes: boolean;
+  maxY: number;
+  minY: number;
+  yPosition: (value: number) => number;
+  chartPadding: { l: number; r: number; t: number; b: number };
+  firstTimestamp: number;
+  lastTimestamp: number;
+  monthsShort: Array<string>;
+  single: boolean;
+  xPosition: (timestamp: number) => number;
+  chartHeight: number;
+}
+
+function chartGridlines({
+  axes,
+  maxY,
+  minY,
+  yPosition,
+  chartPadding,
+  firstTimestamp,
+  lastTimestamp,
+  monthsShort,
+  single,
+  xPosition,
+  chartHeight,
+}: ChartGridOptions) {
   const gridlines = [];
 
   if (axes) {
@@ -250,170 +422,45 @@ export default function LineChart({
     }
   }
 
-  const polylinePoints = plottedPoints
-    .map((point) => xPosition(point.t).toFixed(1) + "," + yPosition(point.y).toFixed(1))
-    .join(" ");
+  return gridlines;
+}
 
-  const hoverPoints = (single ? [points[0]] : points).map((point) => ({
-    x: xPosition(point.t),
-    y: yPosition(point.y),
-    iso: point.d || isoOf(new Date(point.t)),
-    v: point.y,
-    note: point.note,
-  }));
+function nearestPoint(hoverPoints: HoverValue[], vx: number) {
+  const firstHoverPoint = hoverPoints.at(0);
 
-  const marked = points.some((point) => point.m !== null && point.m !== undefined);
+  if (!firstHoverPoint) {
+    return;
+  }
 
-  const onMove = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
-    const c = "touches" in e ? e.touches[0] : e;
+  let closestPoint = firstHoverPoint;
 
-    if (!c || !("clientX" in c)) {
-      return;
-    } // runtime guard kept from JS: synthetic events can lack clientX
-
-    const svg = svgRef.current;
-
-    if (!svg) {
-      return;
+  for (const point of hoverPoints) {
+    if (Math.abs(point.x - vx) < Math.abs(closestPoint.x - vx)) {
+      closestPoint = point;
     }
+  }
 
-    const r = svg.getBoundingClientRect();
-    const w = r.width || VIEWBOX_WIDTH;
-    const vx = ((c.clientX - r.left) / w) * VIEWBOX_WIDTH;
-    const firstHoverPoint = hoverPoints.at(0);
+  return closestPoint;
+}
 
-    if (!firstHoverPoint) {
-      return;
-    }
+function chartYBounds(plottedPoints: ChartPoint[], goal: number | null) {
+  const yValues = plottedPoints.map((point) => point.y);
+  let minY = Math.min(...yValues);
+  let maxY = Math.max(...yValues);
 
-    let closestPoint = firstHoverPoint;
+  if (goal !== null && isFinite(goal)) {
+    minY = Math.min(minY, goal);
+    maxY = Math.max(maxY, goal);
+  }
 
-    for (const point of hoverPoints) {
-      if (Math.abs(point.x - vx) < Math.abs(closestPoint.x - vx)) {
-        closestPoint = point;
-      }
-    }
+  if (minY === maxY) {
+    minY -= 1;
+    maxY += 1;
+  }
 
-    setHover(closestPoint);
-  };
+  const yPadding = (maxY - minY) * 0.12;
+  minY -= yPadding;
+  maxY += yPadding;
 
-  return (
-    // The chart surface needs pointer and touch events to update its hover tooltip.
-    <div
-      className="relative touch-pan-y"
-      role="application"
-      aria-label={t("chart.interactiveLabel", "Interactive chart")}
-      ref={wrapRef}
-      onMouseMove={onMove}
-      onMouseDown={onMove}
-      onMouseLeave={() => setHover(null)}
-      onTouchStart={onMove}
-      onTouchMove={onMove}
-    >
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${VIEWBOX_WIDTH} ${chartHeight}`}
-        preserveAspectRatio="none"
-        className="aspect-(--chart-ratio)"
-        style={{ "--chart-ratio": `${VIEWBOX_WIDTH}/${chartHeight}` }}
-      >
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={color} stopOpacity=".28" />
-            <stop offset="1" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {gridlines}
-        {goal !== null && isFinite(goal) && (
-          <>
-            <line
-              x1={chartPadding.l}
-              y1={yPosition(goal)}
-              x2={VIEWBOX_WIDTH - chartPadding.r}
-              y2={yPosition(goal)}
-              stroke="var(--warning)"
-              strokeWidth="1.6"
-              strokeDasharray="7 4"
-            />
-            <text
-              x={VIEWBOX_WIDTH - chartPadding.r - 2}
-              y={yPosition(goal) - 5}
-              textAnchor="end"
-              fontSize="9.5"
-              fontWeight="700"
-              fill="var(--warning)"
-            >
-              {fmtNum(goal)}
-            </text>
-          </>
-        )}
-        <polygon
-          points={`${chartPadding.l},${chartHeight - chartPadding.b} ${polylinePoints} ${xPosition(finalPoint.t).toFixed(1)},${chartHeight - chartPadding.b}`}
-          fill={`url(#${gradientId})`}
-        />
-        <polyline
-          points={polylinePoints}
-          fill="none"
-          stroke={color}
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        {marked &&
-          plottedPoints.map((point) =>
-            point.m === null || point.m === undefined ? null : (
-              <circle
-                key={"m" + point.t}
-                cx={xPosition(point.t)}
-                cy={yPosition(point.y)}
-                r={2.4 + point.m * 3}
-                fill={color}
-                opacity={0.3 + point.m * 0.7}
-              />
-            ),
-          )}
-        <circle cx={xPosition(finalPoint.t)} cy={yPosition(finalPoint.y)} r="4" fill={color} />
-        {hover && (
-          <g>
-            <line
-              x1={hover.x}
-              y1={chartPadding.t}
-              x2={hover.x}
-              y2={chartHeight - chartPadding.b}
-              stroke="var(--foreground-subtle)"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-            />
-            <line
-              x1={chartPadding.l}
-              y1={hover.y}
-              x2={VIEWBOX_WIDTH - chartPadding.r}
-              y2={hover.y}
-              stroke="var(--foreground-subtle)"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-            />
-            <circle
-              cx={hover.x}
-              cy={hover.y}
-              r="5"
-              fill={color}
-              stroke="var(--background)"
-              strokeWidth="2"
-            />
-          </g>
-        )}
-      </svg>
-      {hover && (
-        <div
-          className="pointer-events-none absolute top-0 left-0 max-w-full overflow-hidden rounded-sm bg-muted px-2.5 py-1 text-xs font-medium text-ellipsis whitespace-nowrap shadow-md"
-          ref={tipRef}
-        >
-          {fmtDate(t, hover.iso, true)} · {fmtNum(hover.v)}
-          {unit ? " " + unit : ""}
-          {hover.note ? " · " + hover.note : ""}
-        </div>
-      )}
-    </div>
-  );
+  return { minY, maxY };
 }

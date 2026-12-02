@@ -65,12 +65,13 @@ export async function apiParsed<T>(
 }
 
 export async function passkeyRegister(name: string, code: string): Promise<User> {
-  const { cid, options } = await apiParsed("/api/register/options", registrationOptionsResponse, {
-    method: "POST",
-    body: JSON.stringify({ name, code: code || "" }),
-  });
-
-  const { startRegistration } = await import("@simplewebauthn/browser");
+  const [{ cid, options }, { startRegistration }] = await Promise.all([
+    apiParsed("/api/register/options", registrationOptionsResponse, {
+      method: "POST",
+      body: JSON.stringify({ name, code: code || "" }),
+    }),
+    import("@simplewebauthn/browser"),
+  ]);
 
   const credential = await startRegistration({
     optionsJSON: options.publicKey,
@@ -85,12 +86,13 @@ export async function passkeyRegister(name: string, code: string): Promise<User>
 }
 
 export async function passkeyLogin(): Promise<User> {
-  const { cid, options } = await apiParsed("/api/login/options", loginOptionsResponse, {
-    method: "POST",
-    body: "{}",
-  });
-
-  const { startAuthentication } = await import("@simplewebauthn/browser");
+  const [{ cid, options }, { startAuthentication }] = await Promise.all([
+    apiParsed("/api/login/options", loginOptionsResponse, {
+      method: "POST",
+      body: "{}",
+    }),
+    import("@simplewebauthn/browser"),
+  ]);
 
   const credential = await startAuthentication({
     optionsJSON: options.publicKey,

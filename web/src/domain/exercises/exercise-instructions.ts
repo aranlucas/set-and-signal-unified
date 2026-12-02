@@ -1,9 +1,7 @@
 import * as validation from "valibot";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { LANGUAGES, normalizeLanguage, type Language } from "@/i18n/languages";
 import { instructionShard } from "@/domain/exercises/instruction-shard";
-
-type LoadedValue = { requestKey: string; result: LoadedExerciseInstructions };
 
 type InstructionPack = Readonly<Record<string, readonly string[]>>;
 
@@ -126,36 +124,12 @@ export function useExerciseInstructions(
   enabled: boolean,
 ): LoadedExerciseInstructions | undefined {
   const normalizedLanguage = normalizeLanguage(language);
-  const requestKey = `${normalizedLanguage}/${exerciseId}`;
 
-  const [loaded, setLoaded] = useState<LoadedValue | undefined>();
+  const { data } = useQuery({
+    queryKey: ["exercise-instructions", normalizedLanguage, exerciseId],
+    queryFn: () => loadExerciseInstructions(normalizedLanguage, exerciseId),
+    enabled,
+  });
 
-  useEffect((): (() => void) | undefined => {
-    if (!enabled) {
-      return undefined;
-    }
-
-    let active = true;
-    void loadExerciseInstructions(normalizedLanguage, exerciseId)
-      .then((result): undefined => {
-        if (active) {
-          setLoaded({ requestKey, result });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setLoaded({ requestKey, result: EMPTY_INSTRUCTIONS });
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [enabled, exerciseId, normalizedLanguage, requestKey]);
-
-  if (!enabled) {
-    return EMPTY_INSTRUCTIONS;
-  }
-
-  return loaded?.requestKey === requestKey ? loaded.result : undefined;
+  return enabled ? data : EMPTY_INSTRUCTIONS;
 }

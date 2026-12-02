@@ -1,3 +1,4 @@
+import type { AppState, Unit, Theme, Body, EffortScale } from "@/shared/lib/types";
 import { useTranslation } from "react-i18next";
 import { useStore } from "@/app/store/useStore";
 import { fmtPlate } from "@/shared/lib/format";
@@ -22,7 +23,6 @@ import { Switch } from "@/shared/ui/switch";
 import { Segmented } from "@/shared/ui/segmented";
 import { Stepper } from "@/shared/components/Stepper";
 import { Button } from "@/shared/ui/button";
-import type { Unit, Theme, Body, EffortScale } from "@/shared/lib/types";
 import { toast } from "@/shared/lib/toast";
 
 type SettingsPreferencesProps = { onEffortHelp: () => void };
@@ -157,96 +157,7 @@ export function SettingsPreferences({ onEffortHelp }: SettingsPreferencesProps) 
           />
         </Row>
       </Section>
-      <Section
-        title={t("settings.barbell.title", "Barbell")}
-        footer={t(
-          "settings.barbell.description",
-          "Barbell exercises include the bar in their total and show which plates to load per side — or the closest weight your rack can build.",
-        )}
-      >
-        <Row
-          icon="barbell"
-          iconTint="var(--primary)"
-          title={t("settings.barbell.plateCalculator", "Plate calculator")}
-        >
-          <Switch
-            aria-label={t("settings.barbell.plateCalculator", "Plate calculator")}
-            checked={appState.plates?.on ?? true}
-            onCheckedChange={(on) =>
-              update((state) => {
-                if (!state.plates) {
-                  state.plates = defaultPlateSetup(state.unit);
-                }
-
-                state.plates.on = on;
-              })
-            }
-          />
-        </Row>
-        {(appState.plates?.on ?? true) && (
-          <>
-            <Row
-              icon="weight"
-              iconTint="var(--system-orange)"
-              className="flex-wrap sm:flex-nowrap"
-              title={t("settings.barbell.barWeight", "Bar weight ({{unit}})", {
-                unit: appState.unit,
-              })}
-            >
-              <div className="w-full pl-10 sm:w-40 sm:shrink-0 sm:pl-0">
-                <Stepper
-                  className="w-full [&_button]:size-9"
-                  value={barWeightFor(appState.unit, appState.plates)}
-                  step={appState.unit === "lb" ? 5 : 2.5}
-                  onChange={(bar) =>
-                    update((state) => {
-                      if (!state.plates) {
-                        state.plates = defaultPlateSetup(state.unit);
-                      }
-
-                      state.plates.bar = bar ?? 0;
-                    })
-                  }
-                />
-              </div>
-            </Row>
-            <div className="w-full px-3.5 pt-1 pb-3.5">
-              <div className="mb-2 text-sm leading-snug text-foreground/60">
-                {t("settings.barbell.availablePlates", "Plates you have (per side)")}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {COMMON_PLATES[appState.unit].map((plate) => {
-                  const setup = effectivePlateSetup(appState.unit, appState.plates);
-                  const active = setup.avail.includes(plate);
-
-                  return (
-                    <Button
-                      variant="toggle"
-                      key={plate}
-                      type="button"
-                      aria-pressed={active}
-                      className="min-w-11"
-                      onClick={() =>
-                        update((state) => {
-                          if (!state.plates) {
-                            state.plates = defaultPlateSetup(state.unit);
-                          }
-
-                          state.plates.avail = active
-                            ? state.plates.avail.filter((candidate) => candidate !== plate)
-                            : [...state.plates.avail, plate];
-                        })
-                      }
-                    >
-                      {fmtPlate(plate)}
-                    </Button>
-                  );
-                })}
-              </div>
-            </div>
-          </>
-        )}
-      </Section>
+      <BarbellPreferences appState={appState} update={update} />
       {(!!user || MOBILE) && (
         <NotificationsCard appState={appState} update={update} notify={toast} />
       )}
@@ -303,5 +214,107 @@ export function SettingsPreferences({ onEffortHelp }: SettingsPreferencesProps) 
         </div>
       </Section>
     </>
+  );
+}
+
+interface BarbellPreferencesProps {
+  appState: AppState;
+  update: (mutate: (draft: AppState) => void, push?: boolean) => void;
+}
+
+function BarbellPreferences({ appState, update }: BarbellPreferencesProps) {
+  const { t } = useTranslation();
+
+  return (
+    <Section
+      title={t("settings.barbell.title", "Barbell")}
+      footer={t(
+        "settings.barbell.description",
+        "Barbell exercises include the bar in their total and show which plates to load per side — or the closest weight your rack can build.",
+      )}
+    >
+      <Row
+        icon="barbell"
+        iconTint="var(--primary)"
+        title={t("settings.barbell.plateCalculator", "Plate calculator")}
+      >
+        <Switch
+          aria-label={t("settings.barbell.plateCalculator", "Plate calculator")}
+          checked={appState.plates?.on ?? true}
+          onCheckedChange={(on) =>
+            update((state) => {
+              if (!state.plates) {
+                state.plates = defaultPlateSetup(state.unit);
+              }
+
+              state.plates.on = on;
+            })
+          }
+        />
+      </Row>
+      {(appState.plates?.on ?? true) && (
+        <>
+          <Row
+            icon="weight"
+            iconTint="var(--system-orange)"
+            className="flex-wrap sm:flex-nowrap"
+            title={t("settings.barbell.barWeight", "Bar weight ({{unit}})", {
+              unit: appState.unit,
+            })}
+          >
+            <div className="w-full pl-10 sm:w-40 sm:shrink-0 sm:pl-0">
+              <Stepper
+                className="w-full [&_button]:size-9"
+                value={barWeightFor(appState.unit, appState.plates)}
+                step={appState.unit === "lb" ? 5 : 2.5}
+                onChange={(bar) =>
+                  update((state) => {
+                    if (!state.plates) {
+                      state.plates = defaultPlateSetup(state.unit);
+                    }
+
+                    state.plates.bar = bar ?? 0;
+                  })
+                }
+              />
+            </div>
+          </Row>
+          <div className="w-full px-3.5 pt-1 pb-3.5">
+            <div className="mb-2 text-sm leading-snug text-foreground/60">
+              {t("settings.barbell.availablePlates", "Plates you have (per side)")}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {COMMON_PLATES[appState.unit].map((plate) => {
+                const setup = effectivePlateSetup(appState.unit, appState.plates);
+                const active = setup.avail.includes(plate);
+
+                return (
+                  <Button
+                    variant="toggle"
+                    key={plate}
+                    type="button"
+                    aria-pressed={active}
+                    className="min-w-11"
+                    onClick={() =>
+                      update((state) => {
+                        if (!state.plates) {
+                          state.plates = defaultPlateSetup(state.unit);
+                        }
+
+                        state.plates.avail = active
+                          ? state.plates.avail.filter((candidate) => candidate !== plate)
+                          : [...state.plates.avail, plate];
+                      })
+                    }
+                  >
+                    {fmtPlate(plate)}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </Section>
   );
 }

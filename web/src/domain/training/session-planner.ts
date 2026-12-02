@@ -112,16 +112,18 @@ export function availableAlternatives(config: ExConfig, equipment: readonly stri
     return [];
   }
 
+  const available = new Set(equipment);
+
   return SESSION_MOVEMENTS.filter(
     (candidate) =>
       candidate.movement === source.movement &&
-      candidate.needs.every((need) => equipment.includes(need)) &&
+      candidate.needs.every((need) => available.has(need)) &&
       (modeOf(config) === (source.movement === "cardio" ? "cardio" : "reps") ||
         candidate.id === config.id) &&
       (candidate.id !== config.id ||
         !isBodyweightEq(config.id) ||
         !(config.weight && config.weight > 0) ||
-        equipment.includes("added weight")),
+        available.has("added weight")),
   );
 }
 

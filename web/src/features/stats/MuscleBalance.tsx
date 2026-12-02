@@ -18,7 +18,6 @@ type MuscleBalanceProps = { appState: AppState };
 // which ones it keeps missing. Shading is relative within the window (lib/muscles.js).
 export function MuscleBalance({ appState }: MuscleBalanceProps) {
   const { t } = useTranslation();
-  const muscleLabels = useMuscleLabels();
   const [windowDays, setWindowDays] = useState<"7" | "30" | "90" | "0">("7");
   const windowDayCount = Number(windowDays);
   const [hard, setHard] = useState(false);
@@ -43,10 +42,6 @@ export function MuscleBalance({ appState }: MuscleBalanceProps) {
 
   const on = hard && rated;
   const load = loadOfWorkouts(inWin, on ? (s: LoggedSet) => isHardSet(ratingOf(s)) : undefined);
-  const { worked, missed } = rankOf(load);
-  const top = worked.slice(0, 4);
-  const max = (worked.length > 0 ? load[worked[0]] : 0) ?? 0;
-  const sets = (m: MuscleSlug) => Math.round((load[m] || 0) * 10) / 10;
 
   return (
     <div className="mb-3 rounded-lg bg-card p-4">
@@ -89,87 +84,106 @@ export function MuscleBalance({ appState }: MuscleBalanceProps) {
         ]}
       />
       {inWin.length > 0 ? (
-        <>
-          <BodyMap
-            load={load}
-            body={appState.body}
-            selected={sel}
-            onMuscle={(muscle) =>
-              setSel((selectedMuscle) => (selectedMuscle === muscle ? null : muscle))
-            }
-          />
-          <BodyMapLegend />
-          {sel && (
-            <div className="mt-1 flex items-center gap-2.5 border-t border-border/60 py-1.5 pt-2.5">
-              <span className="min-w-0 flex-1 overflow-hidden text-sm text-ellipsis whitespace-nowrap">
-                <b>{muscleLabels[sel]}</b>
-              </span>
-              <span className="min-w-13 flex-none text-right text-xs text-foreground/60">
-                {sets(sel)
-                  ? t("workout.completion.sets", "{{count}} sets", { count: sets(sel) })
-                  : on
-                    ? t("stats.effort.noHardSets", "no hard sets")
-                    : t("muscleMap.notTrained", "not trained")}
-              </span>
-            </div>
-          )}
-          {!sel &&
-            top.map((m) => (
-              <div key={m} className="flex items-center gap-2.5 py-1.5">
-                <span className="min-w-0 flex-1 overflow-hidden text-sm text-ellipsis whitespace-nowrap">
-                  {muscleLabels[m]}
-                </span>
-                <span className="h-1 w-18.5 flex-none overflow-hidden rounded-none bg-muted">
-                  <i
-                    className={`block h-full w-(--share) rounded-none ${on ? "bg-warning" : "bg-primary"}`}
-                    style={{
-                      "--share": Math.round(((load[m] || 0) / max) * 100) + "%",
-                    }}
-                  />
-                </span>
-                <span className="min-w-13 flex-none text-right text-xs text-foreground/60">
-                  {t("workout.completion.sets", "{{count}} sets", { count: sets(m) })}
-                </span>
-              </div>
-            ))}
-          {missed.length > 0 && (
-            <>
-              <h2 className="mt-3 mb-2 px-1 text-sm font-normal tracking-tight text-foreground/60">
-                {on
-                  ? t("stats.effort.noHardSetsPeriod", "No hard sets in this period")
-                  : t("muscleMap.notTrainedPeriod", "Not trained in this period")}
-              </h2>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {missed.map((m) => (
-                  <span
-                    key={m}
-                    className="rounded-full bg-active/15 px-2.5 py-1 text-xs text-active"
-                  >
-                    {muscleLabels[m]}
-                  </span>
-                ))}
-              </div>
-            </>
-          )}
-          {missed.length === 0 && worked.length > 0 && (
-            <div className="mt-2.5 text-sm leading-snug text-foreground/60">
-              {on
-                ? t(
-                    "stats.effort.everyMuscleGroupGotLeast",
-                    "Every muscle group got at least one hard set in this period.",
-                  )
-                : t(
-                    "muscleMap.everyMuscleGroupGotSome",
-                    "Every muscle group got some work in this period.",
-                  )}
-            </div>
-          )}
-        </>
+        <MuscleBreakdown load={load} appState={appState} sel={sel} setSel={setSel} on={on} />
       ) : (
         <div className="text-sm leading-snug text-foreground/60">
           {t("muscleMap.noWorkoutsPeriodYet", "No workouts in this period yet.")}
         </div>
       )}
     </div>
+  );
+}
+
+interface MuscleBreakdownProps {
+  load: ReturnType<typeof loadOfWorkouts>;
+  appState: AppState;
+  sel: MuscleSlug | null;
+  setSel: React.Dispatch<React.SetStateAction<MuscleSlug | null>>;
+  on: boolean;
+}
+
+function MuscleBreakdown({ load, appState, sel, setSel, on }: MuscleBreakdownProps) {
+  const { t } = useTranslation();
+
+  const muscleLabels = useMuscleLabels();
+  const { worked, missed } = rankOf(load);
+  const top = worked.slice(0, 4);
+  const max = (worked.length > 0 ? load[worked[0]] : 0) ?? 0;
+  const sets = (m: MuscleSlug) => Math.round((load[m] || 0) * 10) / 10;
+
+  return (
+    <>
+      <BodyMap
+        load={load}
+        body={appState.body}
+        selected={sel}
+        onMuscle={(muscle) =>
+          setSel((selectedMuscle) => (selectedMuscle === muscle ? null : muscle))
+        }
+      />
+      <BodyMapLegend />
+      {sel && (
+        <div className="mt-1 flex items-center gap-2.5 border-t border-border/60 py-1.5 pt-2.5">
+          <span className="min-w-0 flex-1 overflow-hidden text-sm text-ellipsis whitespace-nowrap">
+            <b>{muscleLabels[sel]}</b>
+          </span>
+          <span className="min-w-13 flex-none text-right text-xs text-foreground/60">
+            {sets(sel)
+              ? t("workout.completion.sets", "{{count}} sets", { count: sets(sel) })
+              : on
+                ? t("stats.effort.noHardSets", "no hard sets")
+                : t("muscleMap.notTrained", "not trained")}
+          </span>
+        </div>
+      )}
+      {!sel &&
+        top.map((m) => (
+          <div key={m} className="flex items-center gap-2.5 py-1.5">
+            <span className="min-w-0 flex-1 overflow-hidden text-sm text-ellipsis whitespace-nowrap">
+              {muscleLabels[m]}
+            </span>
+            <span className="h-1 w-18.5 flex-none overflow-hidden rounded-none bg-muted">
+              <i
+                className={`block h-full w-(--share) rounded-none ${on ? "bg-warning" : "bg-primary"}`}
+                style={{
+                  "--share": Math.round(((load[m] || 0) / max) * 100) + "%",
+                }}
+              />
+            </span>
+            <span className="min-w-13 flex-none text-right text-xs text-foreground/60">
+              {t("workout.completion.sets", "{{count}} sets", { count: sets(m) })}
+            </span>
+          </div>
+        ))}
+      {missed.length > 0 && (
+        <>
+          <h2 className="mt-3 mb-2 px-1 text-sm font-normal tracking-tight text-foreground/60">
+            {on
+              ? t("stats.effort.noHardSetsPeriod", "No hard sets in this period")
+              : t("muscleMap.notTrainedPeriod", "Not trained in this period")}
+          </h2>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {missed.map((m) => (
+              <span key={m} className="rounded-full bg-active/15 px-2.5 py-1 text-xs text-active">
+                {muscleLabels[m]}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+      {missed.length === 0 && worked.length > 0 && (
+        <div className="mt-2.5 text-sm leading-snug text-foreground/60">
+          {on
+            ? t(
+                "stats.effort.everyMuscleGroupGotLeast",
+                "Every muscle group got at least one hard set in this period.",
+              )
+            : t(
+                "muscleMap.everyMuscleGroupGotSome",
+                "Every muscle group got some work in this period.",
+              )}
+        </div>
+      )}
+    </>
   );
 }

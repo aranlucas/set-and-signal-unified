@@ -1,3 +1,4 @@
+import type { MaterialColors } from "@expo/ui/jetpack-compose";
 import { loadPlates } from "../domain/plates";
 import { useAppState } from "../data/store";
 import { setNotes } from "../data/actions";
@@ -235,56 +236,13 @@ export function WorkoutScreen({
         )}
       </Page>
       {editing ? (
-        <ModalBottomSheet onDismissRequest={() => setEditing(null)} skipPartiallyExpanded>
-          <Column
-            modifiers={[fillMaxWidth(), paddingAll(24), verticalScroll()]}
-            verticalArrangement={{ spacedBy: 16 }}
-          >
-            <Heading>
-              {NAMES[editing.lift]} · Set {editing.index + 1}
-            </Heading>
-            <Caption>
-              {(editingReps ?? null) === null
-                ? "Not logged."
-                : `Logged: ${count(editingReps ?? 0, "rep")}.`}
-            </Caption>
-            <Column verticalArrangement={{ spacedBy: 8 }}>
-              {[
-                [5, 4, 3],
-                [2, 1, 0],
-              ].map((row) => (
-                <Row
-                  key={row[0]}
-                  modifiers={[fillMaxWidth()]}
-                  horizontalArrangement={{ spacedBy: 8 }}
-                >
-                  {row.map((reps) => (
-                    <FilledTonalButton
-                      key={reps}
-                      modifiers={[weight(1), defaultMinSize({ minHeight: 56 })]}
-                      colors={
-                        editingReps === reps
-                          ? {
-                              containerColor: c.primary,
-                              contentColor: c.onPrimary,
-                            }
-                          : undefined
-                      }
-                      onClick={() => record(editing.lift, editing.index, reps)}
-                    >
-                      <Text style={{ typography: "titleMedium" }} maxLines={1}>
-                        {reps} {reps === 1 ? "rep" : "reps"}
-                      </Text>
-                    </FilledTonalButton>
-                  ))}
-                </Row>
-              ))}
-            </Column>
-            <Action onPress={() => record(editing.lift, editing.index, null)} subtle>
-              Clear set
-            </Action>
-          </Column>
-        </ModalBottomSheet>
+        <EditSetSheet
+          setEditing={setEditing}
+          editing={editing}
+          editingReps={editingReps}
+          c={c}
+          record={record}
+        />
       ) : null}
     </>
   );
@@ -391,5 +349,64 @@ function ExerciseCard({ lift, onWeight, onTools, onLog, onEdit }: ExerciseCardPr
           : "No previous session"}
       </Caption>
     </Panel>
+  );
+}
+
+interface EditSetSheetProps {
+  setEditing: (value: EditingSet | null) => void;
+  editing: EditingSet;
+  editingReps: number | null | undefined;
+  c: MaterialColors;
+  record: (lift: Lift, index: number, reps: number | null) => void;
+}
+
+function EditSetSheet({ setEditing, editing, editingReps, c, record }: EditSetSheetProps) {
+  return (
+    <ModalBottomSheet onDismissRequest={() => setEditing(null)} skipPartiallyExpanded>
+      <Column
+        modifiers={[fillMaxWidth(), paddingAll(24), verticalScroll()]}
+        verticalArrangement={{ spacedBy: 16 }}
+      >
+        <Heading>
+          {NAMES[editing.lift]} · Set {editing.index + 1}
+        </Heading>
+        <Caption>
+          {(editingReps ?? null) === null
+            ? "Not logged."
+            : `Logged: ${count(editingReps ?? 0, "rep")}.`}
+        </Caption>
+        <Column verticalArrangement={{ spacedBy: 8 }}>
+          {[
+            [5, 4, 3],
+            [2, 1, 0],
+          ].map((row) => (
+            <Row key={row[0]} modifiers={[fillMaxWidth()]} horizontalArrangement={{ spacedBy: 8 }}>
+              {row.map((reps) => (
+                <FilledTonalButton
+                  key={reps}
+                  modifiers={[weight(1), defaultMinSize({ minHeight: 56 })]}
+                  colors={
+                    editingReps === reps
+                      ? {
+                          containerColor: c.primary,
+                          contentColor: c.onPrimary,
+                        }
+                      : undefined
+                  }
+                  onClick={() => record(editing.lift, editing.index, reps)}
+                >
+                  <Text style={{ typography: "titleMedium" }} maxLines={1}>
+                    {reps} {reps === 1 ? "rep" : "reps"}
+                  </Text>
+                </FilledTonalButton>
+              ))}
+            </Row>
+          ))}
+        </Column>
+        <Action onPress={() => record(editing.lift, editing.index, null)} subtle>
+          Clear set
+        </Action>
+      </Column>
+    </ModalBottomSheet>
   );
 }

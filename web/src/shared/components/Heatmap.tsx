@@ -51,67 +51,7 @@ export default function Heatmap({ appState, onDay }: HeatmapProps) {
     }
   }, []);
 
-  const activityByDate: Record<string, ActivityByDateValue> = {};
-
-  for (const workout of appState.workouts) {
-    const activity = (activityByDate[workout.d] = activityByDate[workout.d] || {
-      workoutCount: 0,
-      volume: 0,
-      minutes: 0,
-    });
-
-    activity.workoutCount++;
-    activity.volume += workout.vol || 0;
-    activity.minutes += Math.max(
-      0,
-      Math.round(((workout.end || workout.start) - workout.start) / 60000),
-    );
-  }
-
-  const minutes: number[] = [];
-
-  for (const activity of Object.values(activityByDate)) {
-    if (activity.minutes > 0) {
-      minutes.push(activity.minutes);
-    }
-  }
-
-  const sortedMinutes = minutes.toSorted((a, b) => a - b);
-
-  const percentile = (position: number) =>
-    sortedMinutes.length > 0
-      ? sortedMinutes[
-          Math.min(sortedMinutes.length - 1, Math.floor(position * sortedMinutes.length))
-        ]
-      : 0;
-
-  const lowThreshold = percentile(0.25);
-  const mediumThreshold = percentile(0.5);
-  const highThreshold = percentile(0.75);
-
-  const levelForActivity = (activity?: LevelForActivityProps) => {
-    if (activity === undefined) {
-      return 0;
-    }
-
-    if (activity.minutes === 0) {
-      return 1;
-    }
-
-    if (activity.minutes >= highThreshold) {
-      return 4;
-    }
-
-    if (activity.minutes >= mediumThreshold) {
-      return 3;
-    }
-
-    if (activity.minutes >= lowThreshold) {
-      return 2;
-    }
-
-    return 1;
-  };
+  const { activityByDate, levelForActivity } = activityLevels(appState);
 
   const today = new Date(todayKey + "T12:00:00");
   const end = new Date(today);
@@ -229,4 +169,70 @@ export default function Heatmap({ appState, onDay }: HeatmapProps) {
       </div>
     </>
   );
+}
+
+function activityLevels(appState: AppState) {
+  const activityByDate: Record<string, ActivityByDateValue> = {};
+
+  for (const workout of appState.workouts) {
+    const activity = (activityByDate[workout.d] = activityByDate[workout.d] || {
+      workoutCount: 0,
+      volume: 0,
+      minutes: 0,
+    });
+
+    activity.workoutCount++;
+    activity.volume += workout.vol || 0;
+    activity.minutes += Math.max(
+      0,
+      Math.round(((workout.end || workout.start) - workout.start) / 60000),
+    );
+  }
+
+  const minutes: number[] = [];
+
+  for (const activity of Object.values(activityByDate)) {
+    if (activity.minutes > 0) {
+      minutes.push(activity.minutes);
+    }
+  }
+
+  const sortedMinutes = minutes.toSorted((a, b) => a - b);
+
+  const percentile = (position: number) =>
+    sortedMinutes.length > 0
+      ? sortedMinutes[
+          Math.min(sortedMinutes.length - 1, Math.floor(position * sortedMinutes.length))
+        ]
+      : 0;
+
+  const lowThreshold = percentile(0.25);
+  const mediumThreshold = percentile(0.5);
+  const highThreshold = percentile(0.75);
+
+  const levelForActivity = (activity?: LevelForActivityProps) => {
+    if (activity === undefined) {
+      return 0;
+    }
+
+    if (activity.minutes === 0) {
+      return 1;
+    }
+
+    if (activity.minutes >= highThreshold) {
+      return 4;
+    }
+
+    if (activity.minutes >= mediumThreshold) {
+      return 3;
+    }
+
+    if (activity.minutes >= lowThreshold) {
+      return 2;
+    }
+
+    return 1;
+  };
+
+  return { activityByDate, levelForActivity };
 }

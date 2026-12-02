@@ -234,6 +234,8 @@ export async function cloudApi(path: string, init: RequestInit = {}): Promise<JS
     throw new Error("Sign in to continue");
   }
 
+  // Refresh can change the account while suspended. Verify it after obtaining the token.
+  // react-doctor-disable-next-line react-doctor/async-defer-await
   const accessToken = await token();
 
   if (session?.user.id !== current.user.id || session.base !== current.base) {
@@ -479,7 +481,8 @@ export function synchronize(): Promise<void> {
         pending: pendingBatches(cloudDatabase(), current.user.id).length,
       });
       // Each batch uses the preceding batch's expected values.
-      // oxlint-disable-next-line eslint/no-await-in-loop -- Preserve the preceding completion before applying the next revision.
+      /* oxlint-disable eslint/no-await-in-loop -- Finish this revision before advancing. */
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await activeClient.mutation(
         commitRef,
         commitInputSchema.parse({
@@ -487,6 +490,7 @@ export function synchronize(): Promise<void> {
           operationId: batch.operationId,
         }),
       );
+      /* oxlint-enable eslint/no-await-in-loop */
 
       for (const change of batch.changes) {
         // A completed request must not continue with a different account's credentials.
@@ -496,11 +500,13 @@ export function synchronize(): Promise<void> {
 
         if (change.key.startsWith("workouts/") && change.value !== null) {
           // Preserve completion order and finish progression before acknowledging this batch.
-          // oxlint-disable-next-line eslint/no-await-in-loop -- Preserve the preceding completion before applying the next revision.
+          /* oxlint-disable eslint/no-await-in-loop -- Finish this revision before advancing. */
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
           await cloudApi("/api/workout/finalize", {
             method: "POST",
             body: JSON.stringify({ id: change.key.slice(9) }),
           });
+          /* oxlint-enable eslint/no-await-in-loop */
         }
       }
 

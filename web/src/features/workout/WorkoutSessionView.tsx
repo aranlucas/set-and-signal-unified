@@ -1,3 +1,4 @@
+import type { AppState, ActiveWorkout, SheetClose } from "@/shared/lib/types";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
@@ -20,7 +21,6 @@ import { SpaceBetween } from "@/shared/components/SpaceBetween";
 import { Button } from "@/shared/ui/button";
 import { Progress } from "@/shared/ui/progress";
 import { nextPrescription, applyPrescription } from "@/domain/training/progression";
-import type { ActiveWorkout, SheetClose } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import ConfirmDialog from "@/shared/components/ConfirmDialog";
 import type { ConfirmDialogOptions } from "@/shared/components/ConfirmDialog";
@@ -601,110 +601,15 @@ export function WorkoutSessionView({ activeWorkout, onComplete }: WorkoutSession
               setWorkoutSheet={setWorkoutSheet}
             />
 
-            <SpaceBetween size="s" className="pt-3 pb-10">
-              <SpaceBetween
-                direction="horizontal"
-                size="s"
-                alignItems="center"
-                className="flex-nowrap"
-              >
-                <Button
-                  className="w-0 flex-1 shrink"
-                  disabled={unitIdx <= 0}
-                  onClick={() =>
-                    update((s) => {
-                      if (s.active) {
-                        s.active.cur = units[unitIdx - 1][0];
-                      }
-                    })
-                  }
-                >
-                  <Icon name="chevronLeft" />
-                  {t("common.previous", "Prev")}
-                </Button>
-                <Button
-                  className="w-0 flex-1 shrink"
-                  disabled={unitIdx < 0 || unitIdx >= units.length - 1}
-                  onClick={() =>
-                    update((s) => {
-                      if (s.active) {
-                        s.active.cur = units[unitIdx + 1][0];
-                      }
-                    })
-                  }
-                >
-                  {t("common.next", "Next")}
-                  <Icon name="chevronRight" />
-                </Button>
-              </SpaceBetween>
-              <Button
-                className="w-full"
-                onClick={() =>
-                  setWorkoutSheet({
-                    type: "picker",
-                    onPick: (exercise) =>
-                      setWorkoutSheet({
-                        type: "config",
-                        exercise,
-                        existing: null,
-                        onSave: (config) =>
-                          update((s) => {
-                            const act = s.active;
-
-                            if (!act) {
-                              return;
-                            }
-
-                            const full = { ...config, id: exercise.id };
-
-                            const plan = nextPrescription(
-                              s,
-                              full,
-                              s.routines.find((r) => r.id === act.routineId) ?? null,
-                            );
-
-                            act.entries.push({
-                              id: exercise.id,
-                              target: { ...config },
-                              plan,
-                              sets: applyPrescription(buildSets(s, full), plan),
-                            });
-                            act.cur = act.entries.length - 1;
-                          }),
-                        onDelete: null,
-                        routine:
-                          appState.routines.find((routine) => routine.id === A.routineId) ?? null,
-                      }),
-                  })
-                }
-              >
-                <Icon name="plus" />
-                {t("exercise.addExercise", "Add exercise")}
-              </Button>
-              {(() => {
-                const exDone = A.entries.filter(
-                  (e) => e.sets.length && e.sets.every((s) => s.done),
-                ).length;
-
-                const allDone = A.entries.length > 0 && exDone === A.entries.length;
-
-                return (
-                  <Button
-                    variant={allDone ? "default" : "quiet"}
-                    className="w-full"
-                    onClick={requestFinish}
-                  >
-                    {allDone
-                      ? t("workout.completion.finishWorkout", "Finish workout")
-                      : t(
-                          "workout.finishWorkoutEarlyProgress",
-                          "Finish workout early · {{progress}} exercises",
-                          { progress: exDone + "/" + A.entries.length },
-                        )}
-                  </Button>
-                );
-              })()}
-            </SpaceBetween>
+            <WorkoutActions
+              unitIdx={unitIdx}
+              update={update}
+              units={units}
+              setWorkoutSheet={setWorkoutSheet}
+              appState={appState}
+              A={A}
+              requestFinish={requestFinish}
+            />
           </div>
         </div>
       </div>
@@ -726,5 +631,126 @@ export function WorkoutSessionView({ activeWorkout, onComplete }: WorkoutSession
         />
       )}
     </>
+  );
+}
+
+interface WorkoutActionsProps {
+  unitIdx: number;
+  update: (mutate: (draft: AppState) => void, push?: boolean) => void;
+  units: Array<Array<number>>;
+  setWorkoutSheet: (value: WorkoutSheetState | null) => void;
+  appState: AppState;
+  A: ActiveWorkout;
+  requestFinish: () => void;
+}
+
+function WorkoutActions({
+  unitIdx,
+  update,
+  units,
+  setWorkoutSheet,
+  appState,
+  A,
+  requestFinish,
+}: WorkoutActionsProps) {
+  const { t } = useTranslation();
+
+  return (
+    <SpaceBetween size="s" className="pt-3 pb-10">
+      <SpaceBetween direction="horizontal" size="s" alignItems="center" className="flex-nowrap">
+        <Button
+          className="w-0 flex-1 shrink"
+          disabled={unitIdx <= 0}
+          onClick={() =>
+            update((s) => {
+              if (s.active) {
+                s.active.cur = units[unitIdx - 1][0];
+              }
+            })
+          }
+        >
+          <Icon name="chevronLeft" />
+          {t("common.previous", "Prev")}
+        </Button>
+        <Button
+          className="w-0 flex-1 shrink"
+          disabled={unitIdx < 0 || unitIdx >= units.length - 1}
+          onClick={() =>
+            update((s) => {
+              if (s.active) {
+                s.active.cur = units[unitIdx + 1][0];
+              }
+            })
+          }
+        >
+          {t("common.next", "Next")}
+          <Icon name="chevronRight" />
+        </Button>
+      </SpaceBetween>
+      <Button
+        className="w-full"
+        onClick={() =>
+          setWorkoutSheet({
+            type: "picker",
+            onPick: (exercise) =>
+              setWorkoutSheet({
+                type: "config",
+                exercise,
+                existing: null,
+                onSave: (config) =>
+                  update((s) => {
+                    const act = s.active;
+
+                    if (!act) {
+                      return;
+                    }
+
+                    const full = { ...config, id: exercise.id };
+
+                    const plan = nextPrescription(
+                      s,
+                      full,
+                      s.routines.find((r) => r.id === act.routineId) ?? null,
+                    );
+
+                    act.entries.push({
+                      id: exercise.id,
+                      target: { ...config },
+                      plan,
+                      sets: applyPrescription(buildSets(s, full), plan),
+                    });
+                    act.cur = act.entries.length - 1;
+                  }),
+                onDelete: null,
+                routine: appState.routines.find((routine) => routine.id === A.routineId) ?? null,
+              }),
+          })
+        }
+      >
+        <Icon name="plus" />
+        {t("exercise.addExercise", "Add exercise")}
+      </Button>
+      {(() => {
+        const exDone = A.entries.filter((e) => e.sets.length && e.sets.every((s) => s.done)).length;
+
+        const allDone = A.entries.length > 0 && exDone === A.entries.length;
+
+        return (
+          <Button
+            variant={allDone ? "default" : "quiet"}
+            className="w-full"
+            onClick={requestFinish}
+          >
+            {allDone
+              ? t("workout.completion.finishWorkout", "Finish workout")
+              : t(
+                  "workout.finishWorkoutEarlyProgress",
+                  "Finish workout early · {{progress}} exercises",
+                  { progress: exDone + "/" + A.entries.length },
+                )}
+          </Button>
+        );
+      })()}
+    </SpaceBetween>
   );
 }

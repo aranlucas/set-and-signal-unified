@@ -55,7 +55,7 @@ export function WeekStrip({ history }: WeekStripProps) {
 
           return (
             <Column
-              key={i}
+              key={date.getTime()}
               modifiers={[
                 weight(1),
                 roundedClip(12),

@@ -1,3 +1,6 @@
+import type { Routine, AppState, ExConfig, Mode } from "@/shared/lib/types";
+import type { RefObject } from "react";
+import type { TFunction } from "i18next";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
@@ -222,278 +225,29 @@ function SessionPlanner({ account }: SessionPlannerProps) {
         </p>
       ) : (
         <div className="planner-layout">
-          <section
-            className="planner-constraints space-y-5"
-            aria-label={t("sessionPlan.constraints", "Session constraints")}
-          >
-            <h2 className="planner-section-title">
-              {t("sessionPlan.constraints", "Session constraints")}
-            </h2>
-            <div className="space-y-2">
-              <Label htmlFor="session-source">{t("sessionPlan.source", "Source routine")}</Label>
-              <NativeSelect
-                id="session-source"
-                aria-describedby="session-source-help"
-                className="w-full"
-                value={draft?.source.id ?? ""}
-                disabled={!!saved}
-                onChange={(event) => selectSource(event.target.value)}
-              >
-                {draft && !state.routines.some((routine) => routine.id === draft.source.id) && (
-                  <NativeSelectOption value={draft.source.id}>
-                    {draft.source.name}
-                  </NativeSelectOption>
-                )}
-                {state.routines
-                  .filter((routine) => routine.id !== draft?.copyId)
-                  .map((routine) => (
-                    <NativeSelectOption key={routine.id} value={routine.id}>
-                      {routine.name}
-                    </NativeSelectOption>
-                  ))}
-              </NativeSelect>
-              <p id="session-source-help" className="text-sm text-muted-foreground">
-                {t(
-                  "sessionPlan.draftHelp",
-                  "Drafts resume on this device for this profile. The source snapshot stays as it was when selected.",
-                )}
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="session-minutes">
-                  {t("sessionPlan.minutes", "Time budget (min)")}
-                </Label>
-                <Input
-                  id="session-minutes"
-                  type="number"
-                  inputMode="numeric"
-                  min={5}
-                  max={180}
-                  value={draft?.constraints.budgetMin ?? 30}
-                  disabled={!!saved}
-                  onChange={(event) =>
-                    draft &&
-                    changeDraft({
-                      ...draft,
-                      constraints: { ...draft.constraints, budgetMin: Number(event.target.value) },
-                    })
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="session-rest">
-                  {t("sessionPlan.rest", "Rest between sets (sec)")}
-                </Label>
-                <Input
-                  id="session-rest"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={600}
-                  value={draft?.constraints.restSec ?? 90}
-                  disabled={!!saved}
-                  onChange={(event) =>
-                    draft &&
-                    changeDraft({
-                      ...draft,
-                      constraints: { ...draft.constraints, restSec: Number(event.target.value) },
-                    })
-                  }
-                />
-              </div>
-            </div>
-            <div className="planner-budget-feedback text-sm">
-              <p aria-live="polite">
-                {t("sessionPlan.estimate", "Approximately {{estimate}} / {{budget}} min", {
-                  estimate,
-                  budget: draft?.constraints.budgetMin ?? 30,
-                })}
-              </p>
-              <p className="mt-1 text-muted-foreground" aria-live="polite">
-                {t("sessionPlan.consequence", "Included: {{included}} · omitted: {{omitted}}", {
-                  included: configs.length,
-                  omitted: rows.length - configs.length,
-                })}
-              </p>
-              <Button
-                variant="link"
-                size="sm"
-                className="mt-2 min-h-11"
-                onClick={() => {
-                  reviewRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
-                  reviewRef.current?.focus({ preventScroll: true });
-                }}
-              >
-                {t("sessionPlan.review", "Review changes")}
-                <Icon name="chevronRight" />
-              </Button>
-            </div>
-            <div>
-              <h2 className="mb-2 font-medium">
-                {t("sessionPlan.available", "Available equipment")}
-              </h2>
-              <p className="mb-3 text-sm text-muted-foreground">
-                {t(
-                  "sessionPlan.equipmentHelp",
-                  "No equipment is needed for floor movements. Select each machine you actually have; benches, racks and bars must be selected separately.",
-                )}
-              </p>
-              <div className="space-y-4">
-                {[
-                  {
-                    label: t("sessionPlan.group.basics", "Weights, bars & supports"),
-                    equipment: [...SESSION_EQUIPMENT.slice(0, 8), SESSION_EQUIPMENT[16]],
-                  },
-                  {
-                    label: t("sessionPlan.group.machines", "Machines & cables"),
-                    equipment: [
-                      ...SESSION_EQUIPMENT.slice(8, 16),
-                      ...SESSION_EQUIPMENT.slice(17, 19),
-                    ],
-                  },
-                  {
-                    label: t("sessionPlan.group.cardio", "Cardio"),
-                    equipment: SESSION_EQUIPMENT.slice(19),
-                  },
-                ].map((group, groupIndex) => (
-                  <details key={group.label} className="planner-kit" open={groupIndex === 0}>
-                    <summary>
-                      {group.label}
-                      <span className="text-muted-foreground">
-                        {t("sessionPlan.equipmentSelection", "{{selected}} selected", {
-                          selected: group.equipment.filter((equipment) =>
-                            draft?.constraints.equipment.includes(equipment),
-                          ).length,
-                        })}
-                      </span>
-                    </summary>
-                    <FieldSet className="min-w-0" aria-label={group.label}>
-                      <div className="flex flex-wrap gap-2">
-                        {group.equipment.map((equipment) => (
-                          <Button
-                            key={equipment}
-                            variant="equipment"
-                            disabled={!!saved}
-                            aria-pressed={draft?.constraints.equipment.includes(equipment) ?? false}
-                            onClick={() =>
-                              draft &&
-                              changeDraft({
-                                ...draft,
-                                constraints: {
-                                  ...draft.constraints,
-                                  equipment: draft.constraints.equipment.includes(equipment)
-                                    ? draft.constraints.equipment.filter(
-                                        (item) => item !== equipment,
-                                      )
-                                    : [...draft.constraints.equipment, equipment],
-                                },
-                              })
-                            }
-                          >
-                            <Icon
-                              name={
-                                draft?.constraints.equipment.includes(equipment) ? "check" : "plus"
-                              }
-                              className="text-sm"
-                            />
-                            {labels.equipment(equipment)}
-                          </Button>
-                        ))}
-                      </div>
-                    </FieldSet>
-                  </details>
-                ))}
-              </div>
-            </div>
-          </section>
+          <PlannerConstraints
+            draft={draft}
+            saved={saved}
+            selectSource={selectSource}
+            state={state}
+            changeDraft={changeDraft}
+            estimate={estimate}
+            configs={configs}
+            rows={rows}
+            reviewRef={reviewRef}
+            labels={labels}
+          />
           <div className="planner-review">
-            <section
-              className="planner-estimate space-y-3"
-              aria-label={t("sessionPlan.timeReview", "Time review")}
-            >
-              <div className="planner-time-score" aria-live="polite" aria-atomic="true">
-                <h2 className="text-sm text-muted-foreground">
-                  {t("sessionPlan.approximateDuration", "Approximate duration")}
-                </h2>
-                <p>
-                  <strong>{estimate}</strong>
-                  <span>
-                    {" "}
-                    / {draft?.constraints.budgetMin ?? 30} {t("sessionPlan.minuteUnit", "min")}
-                  </span>
-                </p>
-                <p className="planner-consequence">
-                  {t("sessionPlan.consequence", "Included: {{included}} · omitted: {{omitted}}", {
-                    included: configs.length,
-                    omitted: rows.length - configs.length,
-                  })}
-                </p>
-              </div>
-              <details className="planner-assumptions">
-                <summary>{t("sessionPlan.estimateDetails", "How time is estimated")}</summary>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {t(
-                    "sessionPlan.estimateHelp",
-                    "Assumes 5 min preparation, 1 min setup per exercise, 3 sec per rep, and your selected rest between sets. Actual duration varies. Extra work or rests will change it.",
-                  )}
-                </p>
-              </details>
-              {!valid && (
-                <p className="text-sm text-destructive">
-                  {t(
-                    "sessionPlan.invalid",
-                    "Use a 5–180 min budget, 0–600 sec rest, 1–12 sets, and positive targets (up to 100 reps, 600 sec or 180 min).",
-                  )}
-                </p>
-              )}
-              {duplicate && (
-                <p className="text-sm text-destructive">
-                  {t(
-                    "sessionPlan.duplicate",
-                    "Two rows use the same exercise. Choose a different alternative or omit one before saving.",
-                  )}
-                </p>
-              )}
-              {!configs.length && (
-                <p className="text-sm text-muted-foreground">
-                  {t(
-                    "sessionPlan.empty",
-                    "No exercises fit the current equipment or choices. Add equipment, choose an alternative, or return to the source routine.",
-                  )}
-                </p>
-              )}
-              {draft && !saved && (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    className="min-h-11 whitespace-normal"
-                    disabled={!valid || duplicate || !configs.length}
-                    onClick={() =>
-                      changeDraft({ ...draft, choices: fitSession(rows, draft.constraints) })
-                    }
-                  >
-                    {t("sessionPlan.fit", "Fit to time budget")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="plain"
-                    className="min-h-11 whitespace-normal"
-                    onClick={() => changeDraft({ ...draft, choices: [] })}
-                  >
-                    {t("sessionPlan.reset", "Undo suggestions & edits")}
-                  </Button>
-                </div>
-              )}
-              {!saved && estimate > (draft?.constraints.budgetMin ?? 30) && (
-                <p className="text-sm text-destructive">
-                  {t(
-                    "sessionPlan.overBudget",
-                    "Over budget. Reduce work, omit an exercise, or increase the available time before saving.",
-                  )}
-                </p>
-              )}
-            </section>
+            <SessionEstimate
+              estimate={estimate}
+              draft={draft}
+              configs={configs}
+              rows={rows}
+              valid={valid}
+              duplicate={duplicate}
+              saved={saved}
+              changeDraft={changeDraft}
+            />
             <section className="space-y-3" aria-label={t("sessionPlan.review", "Review changes")}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2
@@ -536,69 +290,21 @@ function SessionPlanner({ account }: SessionPlannerProps) {
                 </p>
               )}
             </section>
-            <section className="planner-save space-y-3">
-              <div className="space-y-2">
-                <Label htmlFor="session-name">{t("sessionPlan.copyName", "Copy name")}</Label>
-                <Input
-                  id="session-name"
-                  maxLength={60}
-                  value={draft?.name ?? ""}
-                  disabled={!!saved}
-                  onChange={(event) => draft && changeDraft({ ...draft, name: event.target.value })}
-                />
-              </div>
-              {saved ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => void nav({ to: "/plan/r/$id", params: { id: saved.id } })}>
-                    {t("sessionPlan.editCopy", "Edit saved copy")}
-                  </Button>
-                  <Button variant="secondary" disabled={!undoable} onClick={undo}>
-                    {t("sessionPlan.undoSave", "Undo save")}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => draft && selectSource(draft.source.id)}
-                  >
-                    {t("sessionPlan.newDraft", "Plan another copy")}
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  disabled={
-                    !valid ||
-                    duplicate ||
-                    !configs.length ||
-                    estimate > (draft?.constraints.budgetMin ?? 30) ||
-                    !draft?.name.trim() ||
-                    draft.name.trim().length > 60
-                  }
-                  onClick={save}
-                >
-                  {t("sessionPlan.saveCopy", "Save separate copy")}
-                </Button>
-              )}
-              {saved && !undoable && (
-                <p className="text-sm text-muted-foreground">
-                  {t(
-                    "sessionPlan.undoFailed",
-                    "The copy was edited, scheduled or used, so it cannot be undone here. Logged history is preserved.",
-                  )}
-                </p>
-              )}
-              {message && (
-                <output aria-live="polite" className="planner-feedback block text-sm">
-                  {message}
-                </output>
-              )}
-              {draftError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {t(
-                    "sessionPlan.draftFailed",
-                    "Device storage is unavailable. This planning draft cannot resume after closing the page.",
-                  )}
-                </p>
-              )}
-            </section>
+            <SaveSession
+              draft={draft}
+              saved={saved}
+              changeDraft={changeDraft}
+              undoable={undoable}
+              undo={undo}
+              selectSource={selectSource}
+              valid={valid}
+              duplicate={duplicate}
+              configs={configs}
+              estimate={estimate}
+              save={save}
+              message={message}
+              draftError={draftError}
+            />
             {draft?.savedCopy?.sessionPlan && (
               <SessionPlanSummary plan={draft.savedCopy.sessionPlan} unit={state.unit} />
             )}
@@ -621,57 +327,7 @@ function SessionPlannerRow({
   const labels = useSessionPlannerLabels();
   const mode = modeOf(row.original);
 
-  const amount = row.planned
-    ? mode === "cardio"
-      ? (row.planned.min ?? 20)
-      : mode === "time"
-        ? (row.planned.sec ?? 45)
-        : (row.planned.reps ?? 10)
-    : 0;
-
-  const reason =
-    row.reason === "unknown"
-      ? t(
-          "sessionPlan.reason.unknown",
-          "Equipment requirements and alternatives have not been reviewed for this exercise. It is omitted; you can keep using the original routine.",
-        )
-      : row.reason === "duplicate"
-        ? t(
-            "sessionPlan.reason.duplicate",
-            "Available alternatives are already used in another row. Omitted to keep each exercise distinct; you can edit the choices.",
-          )
-        : row.reason === "stale"
-          ? t(
-              "sessionPlan.reason.stale",
-              "Your selected exercise needs equipment that is unavailable. Choose another alternative or omit this row.",
-            )
-          : row.reason === "unavailable"
-            ? t(
-                "sessionPlan.reason.unavailable",
-                "No reviewed alternative uses the selected equipment. Omitted from this copy.",
-              )
-            : row.reason === "rejected"
-              ? t(
-                  "sessionPlan.reason.rejected",
-                  "Omitted by your choice or time adjustment. Select an alternative to include it again.",
-                )
-              : row.reason === "kept"
-                ? t(
-                    "sessionPlan.reason.kept",
-                    "Original exercise kept: its required equipment is available.",
-                  )
-                : t(
-                    "sessionPlan.reason.swap",
-                    "Same general pattern: {{movement}}. Uses {{equipment}}. Original load and speed are not transferred.",
-                    {
-                      movement: labels.movements.get(row.options[0]?.movement ?? ""),
-                      equipment:
-                        row.options
-                          .find((option) => option.id === row.planned?.id)
-                          ?.needs.map(labels.equipment)
-                          .join(", ") || t("sessionPlan.floor", "no equipment"),
-                    },
-                  );
+  const reason = sessionChangeReason(row, t, labels);
 
   return (
     <article
@@ -731,41 +387,529 @@ function SessionPlannerRow({
         </NativeSelect>
       </div>
       {row.planned && (
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor={`session-sets-${index}`}>{t("sessionPlan.sets", "Sets")}</Label>
-            <Input
-              id={`session-sets-${index}`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={12}
-              disabled={disabled}
-              value={row.planned.sets}
-              onChange={(event) => onChange({ sets: Number(event.target.value) })}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor={`session-amount-${index}`}>
-              {mode === "cardio"
-                ? t("sessionPlan.durationMin", "Minutes per set")
-                : mode === "time"
-                  ? t("sessionPlan.durationSec", "Seconds per set")
-                  : t("sessionPlan.reps", "Reps per set (total)")}
-            </Label>
-            <Input
-              id={`session-amount-${index}`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={mode === "cardio" ? 180 : mode === "time" ? 600 : 100}
-              disabled={disabled}
-              value={amount}
-              onChange={(event) => onChange({ amount: Number(event.target.value) })}
-            />
-          </div>
-        </div>
+        <SessionDoseFields
+          index={index}
+          disabled={disabled}
+          planned={row.planned}
+          onChange={onChange}
+          mode={mode}
+        />
       )}
     </article>
+  );
+}
+
+interface PlannerConstraintsProps {
+  draft: SessionDraft | null;
+  saved: Routine | undefined;
+  selectSource: (id: string) => void;
+  state: AppState;
+  changeDraft: (next: SessionDraft) => void;
+  estimate: number;
+  configs: Array<ExConfig>;
+  rows: Array<SessionRow>;
+  reviewRef: RefObject<HTMLHeadingElement | null>;
+  labels: ReturnType<typeof useSessionPlannerLabels>;
+}
+
+function PlannerConstraints({
+  draft,
+  saved,
+  selectSource,
+  state,
+  changeDraft,
+  estimate,
+  configs,
+  rows,
+  reviewRef,
+  labels,
+}: PlannerConstraintsProps) {
+  const { t } = useTranslation();
+  const selectedEquipment = new Set(draft?.constraints.equipment);
+
+  return (
+    <section
+      className="planner-constraints space-y-5"
+      aria-label={t("sessionPlan.constraints", "Session constraints")}
+    >
+      <h2 className="planner-section-title">
+        {t("sessionPlan.constraints", "Session constraints")}
+      </h2>
+      <div className="space-y-2">
+        <Label htmlFor="session-source">{t("sessionPlan.source", "Source routine")}</Label>
+        <NativeSelect
+          id="session-source"
+          aria-describedby="session-source-help"
+          className="w-full"
+          value={draft?.source.id ?? ""}
+          disabled={!!saved}
+          onChange={(event) => selectSource(event.target.value)}
+        >
+          {draft && !state.routines.some((routine) => routine.id === draft.source.id) && (
+            <NativeSelectOption value={draft.source.id}>{draft.source.name}</NativeSelectOption>
+          )}
+          {state.routines
+            .filter((routine) => routine.id !== draft?.copyId)
+            .map((routine) => (
+              <NativeSelectOption key={routine.id} value={routine.id}>
+                {routine.name}
+              </NativeSelectOption>
+            ))}
+        </NativeSelect>
+        <p id="session-source-help" className="text-sm text-muted-foreground">
+          {t(
+            "sessionPlan.draftHelp",
+            "Drafts resume on this device for this profile. The source snapshot stays as it was when selected.",
+          )}
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="session-minutes">{t("sessionPlan.minutes", "Time budget (min)")}</Label>
+          <Input
+            id="session-minutes"
+            type="number"
+            inputMode="numeric"
+            min={5}
+            max={180}
+            value={draft?.constraints.budgetMin ?? 30}
+            disabled={!!saved}
+            onChange={(event) =>
+              draft &&
+              changeDraft({
+                ...draft,
+                constraints: { ...draft.constraints, budgetMin: Number(event.target.value) },
+              })
+            }
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="session-rest">{t("sessionPlan.rest", "Rest between sets (sec)")}</Label>
+          <Input
+            id="session-rest"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={600}
+            value={draft?.constraints.restSec ?? 90}
+            disabled={!!saved}
+            onChange={(event) =>
+              draft &&
+              changeDraft({
+                ...draft,
+                constraints: { ...draft.constraints, restSec: Number(event.target.value) },
+              })
+            }
+          />
+        </div>
+      </div>
+      <div className="planner-budget-feedback text-sm">
+        <p aria-live="polite">
+          {t("sessionPlan.estimate", "Approximately {{estimate}} / {{budget}} min", {
+            estimate,
+            budget: draft?.constraints.budgetMin ?? 30,
+          })}
+        </p>
+        <p className="mt-1 text-muted-foreground" aria-live="polite">
+          {t("sessionPlan.consequence", "Included: {{included}} · omitted: {{omitted}}", {
+            included: configs.length,
+            omitted: rows.length - configs.length,
+          })}
+        </p>
+        <Button
+          variant="link"
+          size="sm"
+          className="mt-2 min-h-11"
+          onClick={() => {
+            reviewRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+            reviewRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          {t("sessionPlan.review", "Review changes")}
+          <Icon name="chevronRight" />
+        </Button>
+      </div>
+      <div>
+        <h2 className="mb-2 font-medium">{t("sessionPlan.available", "Available equipment")}</h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          {t(
+            "sessionPlan.equipmentHelp",
+            "No equipment is needed for floor movements. Select each machine you actually have; benches, racks and bars must be selected separately.",
+          )}
+        </p>
+        <div className="space-y-4">
+          {[
+            {
+              label: t("sessionPlan.group.basics", "Weights, bars & supports"),
+              equipment: [...SESSION_EQUIPMENT.slice(0, 8), SESSION_EQUIPMENT[16]],
+            },
+            {
+              label: t("sessionPlan.group.machines", "Machines & cables"),
+              equipment: [...SESSION_EQUIPMENT.slice(8, 16), ...SESSION_EQUIPMENT.slice(17, 19)],
+            },
+            {
+              label: t("sessionPlan.group.cardio", "Cardio"),
+              equipment: SESSION_EQUIPMENT.slice(19),
+            },
+          ].map((group, groupIndex) => (
+            <details key={group.label} className="planner-kit" open={groupIndex === 0}>
+              <summary>
+                {group.label}
+                <span className="text-muted-foreground">
+                  {t("sessionPlan.equipmentSelection", "{{selected}} selected", {
+                    selected: group.equipment.filter((equipment) =>
+                      selectedEquipment.has(equipment),
+                    ).length,
+                  })}
+                </span>
+              </summary>
+              <FieldSet className="min-w-0" aria-label={group.label}>
+                <div className="flex flex-wrap gap-2">
+                  {group.equipment.map((equipment) => (
+                    <Button
+                      key={equipment}
+                      variant="equipment"
+                      disabled={!!saved}
+                      aria-pressed={selectedEquipment.has(equipment)}
+                      onClick={() =>
+                        draft &&
+                        changeDraft({
+                          ...draft,
+                          constraints: {
+                            ...draft.constraints,
+                            equipment: selectedEquipment.has(equipment)
+                              ? draft.constraints.equipment.filter((item) => item !== equipment)
+                              : [...draft.constraints.equipment, equipment],
+                          },
+                        })
+                      }
+                    >
+                      <Icon
+                        name={selectedEquipment.has(equipment) ? "check" : "plus"}
+                        className="text-sm"
+                      />
+                      {labels.equipment(equipment)}
+                    </Button>
+                  ))}
+                </div>
+              </FieldSet>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+interface SessionEstimateProps {
+  estimate: number;
+  draft: SessionDraft | null;
+  configs: Array<ExConfig>;
+  rows: Array<SessionRow>;
+  valid: boolean;
+  duplicate: boolean;
+  saved: Routine | undefined;
+  changeDraft: (next: SessionDraft) => void;
+}
+
+function SessionEstimate({
+  estimate,
+  draft,
+  configs,
+  rows,
+  valid,
+  duplicate,
+  saved,
+  changeDraft,
+}: SessionEstimateProps) {
+  const { t } = useTranslation();
+
+  return (
+    <section
+      className="planner-estimate space-y-3"
+      aria-label={t("sessionPlan.timeReview", "Time review")}
+    >
+      <div className="planner-time-score" aria-live="polite" aria-atomic="true">
+        <h2 className="text-sm text-muted-foreground">
+          {t("sessionPlan.approximateDuration", "Approximate duration")}
+        </h2>
+        <p>
+          <strong>{estimate}</strong>
+          <span>
+            {" "}
+            / {draft?.constraints.budgetMin ?? 30} {t("sessionPlan.minuteUnit", "min")}
+          </span>
+        </p>
+        <p className="planner-consequence">
+          {t("sessionPlan.consequence", "Included: {{included}} · omitted: {{omitted}}", {
+            included: configs.length,
+            omitted: rows.length - configs.length,
+          })}
+        </p>
+      </div>
+      <details className="planner-assumptions">
+        <summary>{t("sessionPlan.estimateDetails", "How time is estimated")}</summary>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t(
+            "sessionPlan.estimateHelp",
+            "Assumes 5 min preparation, 1 min setup per exercise, 3 sec per rep, and your selected rest between sets. Actual duration varies. Extra work or rests will change it.",
+          )}
+        </p>
+      </details>
+      {!valid && (
+        <p className="text-sm text-destructive">
+          {t(
+            "sessionPlan.invalid",
+            "Use a 5–180 min budget, 0–600 sec rest, 1–12 sets, and positive targets (up to 100 reps, 600 sec or 180 min).",
+          )}
+        </p>
+      )}
+      {duplicate && (
+        <p className="text-sm text-destructive">
+          {t(
+            "sessionPlan.duplicate",
+            "Two rows use the same exercise. Choose a different alternative or omit one before saving.",
+          )}
+        </p>
+      )}
+      {!configs.length && (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "sessionPlan.empty",
+            "No exercises fit the current equipment or choices. Add equipment, choose an alternative, or return to the source routine.",
+          )}
+        </p>
+      )}
+      {draft && !saved && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            className="min-h-11 whitespace-normal"
+            disabled={!valid || duplicate || !configs.length}
+            onClick={() => changeDraft({ ...draft, choices: fitSession(rows, draft.constraints) })}
+          >
+            {t("sessionPlan.fit", "Fit to time budget")}
+          </Button>
+          <Button
+            size="sm"
+            variant="plain"
+            className="min-h-11 whitespace-normal"
+            onClick={() => changeDraft({ ...draft, choices: [] })}
+          >
+            {t("sessionPlan.reset", "Undo suggestions & edits")}
+          </Button>
+        </div>
+      )}
+      {!saved && estimate > (draft?.constraints.budgetMin ?? 30) && (
+        <p className="text-sm text-destructive">
+          {t(
+            "sessionPlan.overBudget",
+            "Over budget. Reduce work, omit an exercise, or increase the available time before saving.",
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
+interface SaveSessionProps {
+  draft: SessionDraft | null;
+  saved: Routine | undefined;
+  changeDraft: (next: SessionDraft) => void;
+  undoable: boolean | undefined;
+  undo: () => void;
+  selectSource: (id: string) => void;
+  valid: boolean;
+  duplicate: boolean;
+  configs: Array<ExConfig>;
+  estimate: number;
+  save: () => void;
+  message: string;
+  draftError: boolean;
+}
+
+function SaveSession({
+  draft,
+  saved,
+  changeDraft,
+  undoable,
+  undo,
+  selectSource,
+  valid,
+  duplicate,
+  configs,
+  estimate,
+  save,
+  message,
+  draftError,
+}: SaveSessionProps) {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+
+  return (
+    <section className="planner-save space-y-3">
+      <div className="space-y-2">
+        <Label htmlFor="session-name">{t("sessionPlan.copyName", "Copy name")}</Label>
+        <Input
+          id="session-name"
+          maxLength={60}
+          value={draft?.name ?? ""}
+          disabled={!!saved}
+          onChange={(event) => draft && changeDraft({ ...draft, name: event.target.value })}
+        />
+      </div>
+      {saved ? (
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void nav({ to: "/plan/r/$id", params: { id: saved.id } })}>
+            {t("sessionPlan.editCopy", "Edit saved copy")}
+          </Button>
+          <Button variant="secondary" disabled={!undoable} onClick={undo}>
+            {t("sessionPlan.undoSave", "Undo save")}
+          </Button>
+          <Button variant="secondary" onClick={() => draft && selectSource(draft.source.id)}>
+            {t("sessionPlan.newDraft", "Plan another copy")}
+          </Button>
+        </div>
+      ) : (
+        <Button
+          disabled={
+            !valid ||
+            duplicate ||
+            !configs.length ||
+            estimate > (draft?.constraints.budgetMin ?? 30) ||
+            !draft?.name.trim() ||
+            draft.name.trim().length > 60
+          }
+          onClick={save}
+        >
+          {t("sessionPlan.saveCopy", "Save separate copy")}
+        </Button>
+      )}
+      {saved && !undoable && (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "sessionPlan.undoFailed",
+            "The copy was edited, scheduled or used, so it cannot be undone here. Logged history is preserved.",
+          )}
+        </p>
+      )}
+      {message && (
+        <output aria-live="polite" className="planner-feedback block text-sm">
+          {message}
+        </output>
+      )}
+      {draftError && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(
+            "sessionPlan.draftFailed",
+            "Device storage is unavailable. This planning draft cannot resume after closing the page.",
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function sessionChangeReason(
+  row: SessionRow,
+  t: TFunction,
+  labels: ReturnType<typeof useSessionPlannerLabels>,
+) {
+  return row.reason === "unknown"
+    ? t(
+        "sessionPlan.reason.unknown",
+        "Equipment requirements and alternatives have not been reviewed for this exercise. It is omitted; you can keep using the original routine.",
+      )
+    : row.reason === "duplicate"
+      ? t(
+          "sessionPlan.reason.duplicate",
+          "Available alternatives are already used in another row. Omitted to keep each exercise distinct; you can edit the choices.",
+        )
+      : row.reason === "stale"
+        ? t(
+            "sessionPlan.reason.stale",
+            "Your selected exercise needs equipment that is unavailable. Choose another alternative or omit this row.",
+          )
+        : row.reason === "unavailable"
+          ? t(
+              "sessionPlan.reason.unavailable",
+              "No reviewed alternative uses the selected equipment. Omitted from this copy.",
+            )
+          : row.reason === "rejected"
+            ? t(
+                "sessionPlan.reason.rejected",
+                "Omitted by your choice or time adjustment. Select an alternative to include it again.",
+              )
+            : row.reason === "kept"
+              ? t(
+                  "sessionPlan.reason.kept",
+                  "Original exercise kept: its required equipment is available.",
+                )
+              : t(
+                  "sessionPlan.reason.swap",
+                  "Same general pattern: {{movement}}. Uses {{equipment}}. Original load and speed are not transferred.",
+                  {
+                    movement: labels.movements.get(row.options[0]?.movement ?? ""),
+                    equipment:
+                      row.options
+                        .find((option) => option.id === row.planned?.id)
+                        ?.needs.map(labels.equipment)
+                        .join(", ") || t("sessionPlan.floor", "no equipment"),
+                  },
+                );
+}
+
+interface SessionDoseFieldsProps {
+  index: number;
+  disabled: boolean;
+  planned: ExConfig;
+  onChange: (choice: Partial<SessionChoice>) => void;
+  mode: Mode;
+}
+
+function SessionDoseFields({ index, disabled, planned, onChange, mode }: SessionDoseFieldsProps) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-2">
+        <Label htmlFor={`session-sets-${index}`}>{t("sessionPlan.sets", "Sets")}</Label>
+        <Input
+          id={`session-sets-${index}`}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={12}
+          disabled={disabled}
+          value={planned.sets}
+          onChange={(event) => onChange({ sets: Number(event.target.value) })}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`session-amount-${index}`}>
+          {mode === "cardio"
+            ? t("sessionPlan.durationMin", "Minutes per set")
+            : mode === "time"
+              ? t("sessionPlan.durationSec", "Seconds per set")
+              : t("sessionPlan.reps", "Reps per set (total)")}
+        </Label>
+        <Input
+          id={`session-amount-${index}`}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={mode === "cardio" ? 180 : mode === "time" ? 600 : 100}
+          disabled={disabled}
+          value={
+            mode === "cardio"
+              ? (planned.min ?? 20)
+              : mode === "time"
+                ? (planned.sec ?? 45)
+                : (planned.reps ?? 10)
+          }
+          onChange={(event) => onChange({ amount: Number(event.target.value) })}
+        />
+      </div>
+    </div>
   );
 }
