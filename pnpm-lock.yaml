@@ -326,9 +326,6 @@ importers:
       globals:
         specifier: ^17.14.0
         version: 17.14.0
-      husky:
-        specifier: ^9.1.7
-        version: 9.1.7
       lint-staged:
         specifier: ^17.6.1
         version: 17.6.1
@@ -368,9 +365,6 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
-      '@set-and-signal/training':
-        specifier: workspace:*
-        version: link:../../packages/training
       hono:
         specifier: 4.13.19
         version: 4.13.19
@@ -402,9 +396,6 @@ importers:
       cf:
         specifier: 1.0.0-beta.32
         version: 1.0.0-beta.32(@types/node@26.6.6)
-      husky:
-        specifier: ^9.1.7
-        version: 9.1.7
       lint-staged:
         specifier: ^17.6.1
         version: 17.6.1
@@ -483,9 +474,6 @@ importers:
       '@hookform/resolvers':
         specifier: ^7.0.6
         version: 7.0.6(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.0)(react@19.3.1))(valibot@1.5.0(typescript@7.1.0-dev.20261116.1))(zod@4.6.7)
-      '@set-and-signal/exercises':
-        specifier: workspace:*
-        version: link:../packages/exercises
       '@set-and-signal/training':
         specifier: workspace:*
         version: link:../packages/training
