@@ -481,10 +481,11 @@ func TestMCPBearerChallenges(t *testing.T) {
 			if resp.StatusCode != tc.status {
 				t.Errorf("status = %d, want %d", resp.StatusCode, tc.status)
 			}
-			want := `Bearer resource_metadata="` + testOrigin + `/.well-known/oauth-protected-resource", scope="workset"`
+			want := "Bearer "
 			if tc.authError != "" {
-				want += `, error="` + tc.authError + `"`
+				want += `error="` + tc.authError + `", `
 			}
+			want += `resource_metadata="` + testOrigin + `/.well-known/oauth-protected-resource", scope="workset"`
 			if tc.status == http.StatusOK {
 				if got := resp.Header.Get("WWW-Authenticate"); got != "" {
 					t.Errorf("authenticated request got a challenge: %q", got)

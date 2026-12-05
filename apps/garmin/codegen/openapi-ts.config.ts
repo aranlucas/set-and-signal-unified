@@ -21,6 +21,8 @@ export default defineConfig({
           if (ctx.nodes.additionalProperties(ctx) === undefined) {
             // Preserve fields added by Garmin without weakening the documented fields.
             const properties = ctx.nodes.shape(ctx);
+            // OpenAPI TS already constructs the DSL node returned by shape().
+            // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
             ctx.nodes.base = () => ctx.$(ctx.plugin.imports.z).attr("looseObject").call(properties);
           }
         },
