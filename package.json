@@ -44,5 +44,5 @@
       "oxfmt --config oxfmt.config.ts --no-error-on-unmatched-pattern --write"
     ]
   },
-  "packageManager": "pnpm@12.15.0"
+  "packageManager": "pnpm@12.26.0"
 }
