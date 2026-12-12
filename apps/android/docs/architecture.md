@@ -7,7 +7,7 @@ covers the offline app.
 ## Boundaries
 
 - `src/domain/workout.ts`: pure 5×5 state transitions, progression, timers, unit conversion, plates, warmups and weekly counters.
-- `src/domain/backup.ts`: versioned, bounded JSON validation before any restore writes.
+- `src/domain/backup.ts`: complete JSON exports and versioned validation before any restore writes.
 - `src/domain/csv.ts`: readable CSV, quoted values and neutralized spreadsheet formulas in text notes.
 - `src/data/storage.ts`: SQLite WAL storage and atomic transactions.
 - `src/data/store.ts`: a lazily loaded module snapshot, subscribed to through `useSyncExternalStore` and narrow `useAppState` selectors. Commits save to storage before publishing once to listeners. Identity no-ops do not save or notify. A failed write retains the previous visible state and reports the error. A read/validation failure never replaces the stored database with defaults; Retry reloads storage.
@@ -54,6 +54,14 @@ The offline program is the fixed classic A/B; other routines come only from a
 signed-in account and only with strength sets. One weight per exercise per
 session, standard plate denominations with an optional pair inventory, and
 warm-ups that are suggestions rather than logged sets. No bodyweight tracking
-and no iOS build. JSON restore replaces device data after a native confirmation
-and validates the complete incoming state first; export before restoring if you
-need to keep current data.
+and no iOS build.
+
+JSON restore accepts up to 20 MB (20,000,000 UTF-8 bytes) and 20,000 completed
+workouts. It checks the file size when available, checks the text itself, and
+validates the complete state before asking to replace device data. These limits
+do not apply to local storage.
+
+Save or share a backup before restoring if you need to keep current data. Both
+actions export every workout, using two-space indentation unless the file would
+exceed 20 MB. In that case the app writes compact JSON. If the result still
+exceeds either limit, the app warns that it cannot restore the file.

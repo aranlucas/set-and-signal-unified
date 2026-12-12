@@ -8,6 +8,10 @@ export class File {
     this.uri = parts.join("/");
   }
 
+  get size(): number {
+    return Buffer.byteLength(fileContents.get(this.uri) ?? "");
+  }
+
   create(options: FileCreateOptions = {}): void {
     if (!options.overwrite && fileContents.has(this.uri)) {
       throw new Error(`File already exists: ${this.uri}`);

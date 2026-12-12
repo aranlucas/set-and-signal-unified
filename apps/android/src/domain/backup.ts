@@ -159,7 +159,13 @@ const appState = z
     }
   });
 
-const backupEnvelope = z.looseObject({ history: z.array(z.unknown()).max(20000).optional() });
+export const maxBackupBytes = 20_000_000;
+const maxBackupWorkouts = 20_000;
+export const backupTooLargeMessage = "This backup is too large (maximum 20 MB).";
+
+const backupEnvelope = z.looseObject({
+  history: z.array(z.unknown()).max(maxBackupWorkouts).optional(),
+});
 
 const unsupportedState = "This isn't a Fivefold backup.";
 
@@ -214,9 +220,65 @@ export function parseStoredSession(text: string): Session {
   return parsed.data;
 }
 
+function exceedsBackupSize(text: string): boolean {
+  // Each UTF-16 code unit takes at least one and at most three UTF-8 bytes.
+  if (text.length > maxBackupBytes) {
+    return true;
+  }
+
+  if (text.length * 3 <= maxBackupBytes) {
+    return false;
+  }
+
+  const encoder = new TextEncoder();
+  const buffer = new Uint8Array(64 * 1024);
+  let bytes = 0;
+
+  for (let offset = 0; offset < text.length;) {
+    // One extra code unit lets encodeInto see a pair across the window boundary.
+    const chunk = text.slice(offset, offset + buffer.length + 1);
+    const { read, written } = encoder.encodeInto(chunk, buffer);
+    bytes += written;
+
+    if (bytes > maxBackupBytes) {
+      return true;
+    }
+
+    offset += read;
+  }
+
+  return false;
+}
+
+function prettyBackup(state: AppState) {
+  const text = JSON.stringify(state, null, 2);
+
+  return exceedsBackupSize(text) ? null : text;
+}
+
+export function serializeBackup(state: AppState) {
+  const pretty = prettyBackup(state);
+  const contents = pretty ?? JSON.stringify(state);
+  const limits = [];
+
+  if (pretty === null && exceedsBackupSize(contents)) {
+    limits.push("20 MB");
+  }
+
+  if (state.history.length > maxBackupWorkouts) {
+    limits.push("20,000 workouts");
+  }
+
+  const warning = limits.length
+    ? `This file can't be restored. It exceeds ${limits.join(" and ")}.`
+    : null;
+
+  return { contents, warning };
+}
+
 export function parseBackup(text: string): AppState {
-  if (text.length > 20_000_000) {
-    throw new Error("This backup is too large (maximum 20 MB).");
+  if (exceedsBackupSize(text)) {
+    throw new Error(backupTooLargeMessage);
   }
 
   let value: StatePayload;
