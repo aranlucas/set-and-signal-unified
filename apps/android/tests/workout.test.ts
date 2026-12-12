@@ -335,6 +335,14 @@ describe("backup validation", () => {
     expect(parseBackup(text)).toEqual(s);
     expect(() => parseBackup(`${text} `)).toThrow("too large");
   });
+  it("accepts exactly 20 MB of UTF-8 and rejects one more byte without file metadata", () => {
+    const state = finishSession(completed(), NOW + 20000);
+    state.history[0].notes = "Café ☕ 🏋️";
+    const text = JSON.stringify(state);
+    const limit = text + " ".repeat(20_000_000 - Buffer.byteLength(text));
+    expect(parseBackup(limit)).toEqual(state);
+    expect(() => parseBackup(limit + " ")).toThrow("too large");
+  });
   it.each(["not json", "{}", "[]"])("rejects an invalid backup %s", (s) => {
     expect(() => parseBackup(s)).toThrow();
   });
