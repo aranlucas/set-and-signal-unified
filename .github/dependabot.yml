@@ -21,8 +21,38 @@ updates:
       timezone: America/Los_Angeles
   - package-ecosystem: npm
     directory: /
-    patterns: ["*"]
-    multi-ecosystem-group: weekly-dependencies
+    # All npm groups share this slot, independent of the Go and Actions PR.
+    open-pull-requests-limit: 1
+    # Expo pins React and native modules. Review compiler and lint changes separately.
+    # Dependabot uses the first matching version-update group.
+    groups:
+      expo-sdk:
+        patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+          - "react"
+          - "react-dom"
+          - "react-native"
+          - "@types/react"
+          - "@types/react-dom"
+      compiler:
+        patterns:
+          - "@babel/*"
+          - "@types/babel__*"
+          - "babel-plugin-react-compiler"
+          - "typescript"
+          - "@typescript/native"
+      lint:
+        patterns:
+          - "oxlint"
+          - "oxlint-*"
+          - "eslint"
+          - "@eslint/*"
+          - "eslint-plugin-*"
+          - "typescript-eslint"
+      weekly-npm:
+        patterns: ["*"]
     schedule:
       interval: weekly
       day: thursday
