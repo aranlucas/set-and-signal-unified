@@ -58,6 +58,43 @@ updates:
       day: thursday
       time: "06:00"
       timezone: America/Los_Angeles
+    # Versions below are pinned by the Expo SDK; `pnpm check:android` rejects
+    # incompatible bumps with `expo install --check`. Upgrade with the SDK via
+    # `pnpm --filter fivefold exec expo install expo@<sdk> --fix`.
+    # The list matches aranlucas/agents-mobile. It covers every workspace, so the
+    # web app's react, react-dom and typescript also move with the SDK upgrade.
+    ignore:
+      # Exact SDK pins: any bump is a mismatch.
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: react-native
+      - dependency-name: react-native-reanimated
+      - dependency-name: react-native-svg
+      - dependency-name: react-native-worklets
+      # Tilde SDK pins: patch bumps are fine.
+      - dependency-name: "@sentry/react-native"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: react-native-gesture-handler
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: react-native-safe-area-context
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: react-native-screens
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: react-native-web
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Majors of these track the SDK version.
+      - dependency-name: "@babel/core"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "expo"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "expo-*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@expo/*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: gomod
     directory: /
     patterns: ["*"]
