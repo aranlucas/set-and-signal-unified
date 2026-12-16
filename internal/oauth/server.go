@@ -1,127 +1,180 @@
-// Package oauth implements an OAuth 2.1 authorization server for the MCP
-// resource, with OIDC federation (Google / GitHub / Apple) for the human login
-// step. MCP clients (Grok, Cursor, …) discover us via Protected Resource
-// Metadata, optionally register via DCR, then run Authorization Code + PKCE.
+// Package oauth verifies shared Better Auth tokens for the web and MCP clients.
 package oauth
 
 import (
+	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
-	"maps"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
+	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-chi/chi/v5"
+	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
+	"golang.org/x/oauth2"
 
 	"github.com/aranlucas/set-and-signal-unified/internal/auth"
 	"github.com/aranlucas/set-and-signal-unified/internal/config"
 	"github.com/aranlucas/set-and-signal-unified/internal/store"
 )
 
-const (
-	ScopeOpenID = "openid"
-	ScopeRead   = "workset"
-	ScopeAll    = "openid workset offline_access"
+const Issuer = "https://auth.aranlucas.workers.dev/api/auth"
+const ScopeRead = "workset"
+const callback = "/api/auth/callback"
 
-	codeTTL    = 5 * time.Minute
-	accessTTL  = 1 * time.Hour
-	refreshTTL = 30 * 24 * time.Hour
-	loginTTL   = 10 * time.Minute
-)
-
-// Server is the authorization server + token verifier used by /mcp.
 type Server struct {
-	Cfg  config.Config
-	ST   *store.Store
-	Sess *auth.Sessions
-
-	mu        sync.Mutex
-	logins    map[string]loginPending   // state → pending authorize after IdP
-	consents  map[string]consentPending // state → signed-in request awaiting approval
-	providers map[string]Provider
+	Cfg              config.Config
+	ST               *store.Store
+	Sess             *auth.Sessions
+	access, identity *oidc.IDTokenVerifier
+	client           oauth2.Config
 }
 
-type loginPending struct {
-	BrowserNonce        string // hash of the oauth_login_* cookie set in the starting browser
-	ProviderID          string // IdP chosen for this login; its callback must match
-	ClientID            string
-	RedirectURI         string
-	State               string // client's state (returned to client)
-	CodeChallenge       string
-	CodeChallengeMethod string
-	Scope               string
-	Resource            string
-	Exp                 time.Time
-}
-
-// New builds an AS bound to the given store and session signer.
 func New(cfg config.Config, st *store.Store, sess *auth.Sessions) *Server {
-	s := &Server{
-		Cfg:       cfg,
-		ST:        st,
-		Sess:      sess,
-		logins:    map[string]loginPending{},
-		consents:  map[string]consentPending{},
-		providers: map[string]Provider{},
+	return NewWithJWKS(cfg, st, sess, Issuer+"/jwks")
+}
+
+func NewWithJWKS(cfg config.Config, st *store.Store, sess *auth.Sessions, jwks string) *Server {
+	ctx := oidc.ClientContext(context.Background(), &http.Client{Timeout: 10 * time.Second})
+	keys := oidc.NewRemoteKeySet(ctx, jwks)
+	verifier := func(aud string) *oidc.IDTokenVerifier {
+		return oidc.NewVerifier(Issuer, keys, &oidc.Config{ClientID: aud, SupportedSigningAlgs: []string{"RS256"}})
 	}
-	for _, p := range configuredProviders(cfg) {
-		s.providers[p.ID()] = p
+	s := &Server{Cfg: cfg, ST: st, Sess: sess}
+	s.access = verifier(s.ResourceURI())
+	s.identity = verifier(cfg.SharedClientID)
+	s.client = oauth2.Config{
+		ClientID: cfg.SharedClientID, ClientSecret: cfg.SharedClientSecret,
+		RedirectURL: cfg.PublicURL + callback,
+		Scopes:      []string{"openid", "profile", "email"},
+		Endpoint:    oauth2.Endpoint{AuthURL: Issuer + "/oauth2/authorize", TokenURL: Issuer + "/oauth2/token"},
 	}
 	return s
 }
 
-// Enabled is true when at least one OIDC provider is configured.
-func (s *Server) Enabled() bool {
-	return len(s.providers) > 0
-}
+func (s *Server) ResourceURI() string { return s.Cfg.PublicURL + "/mcp" }
 
-// ProviderIDs returns configured IdP ids (google, github, apple).
-func (s *Server) ProviderIDs() []string {
-	return slices.Sorted(maps.Keys(s.providers))
-}
-
-// Issuer is the AS issuer URL (same origin as the API).
-func (s *Server) Issuer() string {
-	return strings.TrimRight(s.Cfg.PublicURL, "/")
-}
-
-// ResourceURI is the MCP protected-resource identifier.
-func (s *Server) ResourceURI() string {
-	return s.Issuer() + "/mcp"
-}
-
-// ResourceMetadataURL is the RFC 9728 document URL.
 func (s *Server) ResourceMetadataURL() string {
-	return s.Issuer() + "/.well-known/oauth-protected-resource"
+	return s.Cfg.PublicURL + "/.well-known/oauth-protected-resource"
 }
 
-// Mount registers AS + PRM routes on the chi mux (no auth middleware).
+func (s *Server) ProviderIDs() []string { return []string{"shared"} }
+
 func (s *Server) Mount(r chi.Router) {
 	r.Get("/.well-known/oauth-protected-resource", s.protectedResourceMetadata)
-	r.Get("/.well-known/oauth-authorization-server", s.authorizationServerMetadata)
-	// Path-aware PRM variants some clients probe (RFC 9728 §3).
 	r.Get("/.well-known/oauth-protected-resource/mcp", s.protectedResourceMetadata)
-
-	r.Post("/oauth/register", s.register)
-	r.Get("/oauth/authorize", s.authorize)
-	r.Get("/oauth/login", s.loginPage)
-	r.Get("/oauth/resume", s.resumeSession)
-	r.Get("/oauth/consent", s.consentPage)
-	r.Method(http.MethodPost, "/oauth/consent", http.NewCrossOriginProtection().Handler(http.HandlerFunc(s.consentDecision)))
-	r.Get("/oauth/web/{provider}", s.webLoginStart)
-	r.Get("/oauth/callback/{provider}", s.oidcCallback)
-	// Apple returns name/email scopes only through a cross-site form POST.
-	r.Post("/oauth/callback/{provider}", s.oidcCallback)
-	r.Post("/oauth/token", s.token)
+	r.Get("/api/auth/login", s.login)
+	r.Get(callback, s.finish)
 }
 
-func hashSecret(s string) string {
-	sum := sha256.Sum256([]byte(s))
+func (s *Server) user(sub string) (*store.User, error) {
+	if strings.TrimSpace(sub) == "" {
+		return nil, mcpauth.ErrInvalidToken
+	}
+	var uid string
+	err := s.ST.DB.QueryRow("SELECT user_id FROM oidc_identities WHERE provider='shared' AND subject=?", sub).Scan(&uid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, mcpauth.ErrInvalidToken
+	}
+	if err != nil {
+		return nil, errors.New("identity lookup unavailable")
+	}
+	if uid == "" {
+		return nil, mcpauth.ErrInvalidToken
+	}
+	u, err := s.ST.UserByID(uid)
+	if err != nil {
+		return nil, errors.New("user lookup unavailable")
+	}
+	if u == nil || u.Disabled {
+		return nil, mcpauth.ErrInvalidToken
+	}
+	return u, nil
+}
+
+func (s *Server) VerifyBearer(ctx context.Context, raw string) (*mcpauth.TokenInfo, error) {
+	info, err := s.MCPToken(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(info.Scopes, ScopeRead) {
+		return nil, mcpauth.ErrInvalidToken
+	}
+	return info, nil
+}
+
+// MCPToken leaves scope enforcement to the MCP SDK so it can issue an
+// insufficient_scope challenge. REST callers use VerifyBearer instead.
+func (s *Server) MCPToken(ctx context.Context, raw string) (*mcpauth.TokenInfo, error) {
+	token, err := s.access.Verify(ctx, raw)
+	if err != nil {
+		return nil, mcpauth.ErrInvalidToken
+	}
+	var claims struct {
+		Scope string `json:"scope"`
+	}
+	if token.Claims(&claims) != nil {
+		return nil, mcpauth.ErrInvalidToken
+	}
+	u, err := s.user(token.Subject)
+	if err != nil {
+		return nil, err
+	}
+	return &mcpauth.TokenInfo{UserID: u.ID, Scopes: strings.Fields(claims.Scope), Expiration: token.Expiry}, nil
+}
+
+// Bind state and nonce to the browser's random PKCE verifier without exposing it.
+func binding(label, verifier string) string {
+	sum := sha256.Sum256([]byte(label + ":" + verifier))
 	return hex.EncodeToString(sum[:])
+}
+
+func (s *Server) flowCookie(value string, age int) *http.Cookie {
+	return &http.Cookie{Name: "shared_login", Value: value, Path: callback, HttpOnly: true, Secure: strings.HasPrefix(s.Cfg.PublicURL, "https://"), SameSite: http.SameSiteLaxMode, MaxAge: age}
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	verifier := oauth2.GenerateVerifier()
+	http.SetCookie(w, s.flowCookie(verifier, 600))
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, s.client.AuthCodeURL(binding("state", verifier), oidc.Nonce(binding("nonce", verifier)), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
+}
+
+func (s *Server) finish(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("shared_login")
+	http.SetCookie(w, s.flowCookie("", -1))
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	q := r.URL.Query()
+	if err != nil || cookie.Value == "" || q.Get("state") != binding("state", cookie.Value) || q.Get("code") == "" {
+		http.Error(w, "Invalid sign-in request", 400)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	tokens, err := s.client.Exchange(ctx, q.Get("code"), oauth2.VerifierOption(cookie.Value))
+	if err != nil {
+		http.Error(w, "Sign-in failed", 401)
+		return
+	}
+	raw, _ := tokens.Extra("id_token").(string)
+	id, err := s.identity.Verify(ctx, raw)
+	if err != nil || id.Nonce != binding("nonce", cookie.Value) {
+		http.Error(w, "Invalid identity", 401)
+		return
+	}
+	u, err := s.user(id.Subject)
+	if err != nil {
+		http.Error(w, "Account unavailable. Ask the operator to link your account.", 403)
+		return
+	}
+	s.setSessionCookie(w, u)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, u *store.User) {
@@ -132,27 +185,4 @@ func (s *Server) setSessionCookie(w http.ResponseWriter, u *store.User) {
 	}
 	w.Header().Add("Set-Cookie",
 		"gymsid="+val+"; Path=/; Max-Age="+strconv.Itoa(maxAge)+"; HttpOnly;"+secure+" SameSite=Lax")
-}
-
-// sessionUser reads the gymsid cookie if present and valid.
-func (s *Server) sessionUser(r *http.Request) *store.User {
-	ck, err := r.Cookie("gymsid")
-	if err != nil || ck.Value == "" {
-		return nil
-	}
-	uid, ok := s.Sess.Read(ck.Value, func(uid string) (int, bool) {
-		u, err := s.ST.UserByID(uid)
-		if err != nil || u == nil {
-			return 0, true
-		}
-		return u.SV, u.Disabled
-	})
-	if !ok {
-		return nil
-	}
-	u, err := s.ST.UserByID(uid)
-	if err != nil || u == nil || u.Disabled {
-		return nil
-	}
-	return u
 }

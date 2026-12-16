@@ -18,14 +18,14 @@ production cutover, the live service still deploys from that repository.
 
 ## What is here
 
-| Path                 | What it is                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| `cmd/`, `internal/`  | Go API: accounts, passkeys/OIDC, OAuth + MCP, push, reminders, Garmin grants. Embeds the web app. |
-| `web/`               | React/Vite web app and the Convex functions that store training records.                          |
-| `apps/android`       | Native Android app (Expo). Works offline without an account; can sign in and sync.                |
-| `apps/garmin`        | Garmin connector (Cloudflare Worker): Health/Activity data, FIT files, Training API, MCP.         |
-| `packages/training`  | Shared TypeScript training rules: units, progression, workout records, Garmin compilation.        |
-| `packages/exercises` | Generated exercise catalogue shared by Go, web tooling and Android.                               |
+| Path                 | What it is                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| `cmd/`, `internal/`  | Go API: accounts, shared OIDC, JWT + MCP, push, reminders, Garmin grants. Embeds the web app. |
+| `web/`               | React/Vite web app and the Convex functions that store training records.                      |
+| `apps/android`       | Native Android app (Expo). Works offline without an account; can sign in and sync.            |
+| `apps/garmin`        | Garmin connector (Cloudflare Worker): Health/Activity data, FIT files, Training API, MCP.     |
+| `packages/training`  | Shared TypeScript training rules: units, progression, workout records, Garmin compilation.    |
+| `packages/exercises` | Generated exercise catalogue shared by Go, web tooling and Android.                           |
 
 Identity and sessions live in SQLite; training records live in Convex. See
 [docs/architecture.md](docs/architecture.md) for how the pieces connect.
@@ -44,8 +44,7 @@ production. See [ROADMAP.md](ROADMAP.md).
 
 ## Run locally
 
-Requires Go 1.27+, Node.js 24+, pnpm 12+, a Convex deployment, and an OAuth or
-passkey configuration. The API refuses to start without `CONVEX_URL`; setup is in
+Requires Go 1.27+, Node.js 24+, pnpm 12+, a Convex deployment, and a [shared auth client](docs/shared-auth.md). The API refuses to start without `CONVEX_URL`; setup is in
 [docs/convex.md](docs/convex.md).
 
 ```bash
@@ -58,7 +57,7 @@ pnpm dev
 `https://set-and-signal.localhost`, the API at `https://api.set-and-signal.localhost`.
 The API reads `CONVEX_URL` from `web/.env.local` and stores data in `./data`. The
 first run may ask for `sudo` to bind port 443 and trust a local certificate. Vite
-proxies `/api`, `/oauth`, `/.well-known` and `/mcp` to the API, so OAuth callbacks,
+proxies `/api`, `/.well-known` and `/mcp` to the API, so OAuth callbacks,
 cookies and MCP all use the web origin.
 
 For a fresh Convex deployment, run `pnpm exec convex dev` from `web` and follow
@@ -93,14 +92,14 @@ pnpm --dir web build
 
 `.env.example` lists every variable the Go API reads. The ones most people need:
 
-| Variable                                  | Why it matters                                                                |
-| ----------------------------------------- | ----------------------------------------------------------------------------- |
-| `CONVEX_URL`                              | Required hosted training deployment.                                          |
-| `DATA_DIR` / `DB_PATH`                    | Persistent SQLite, session, push and signing-key storage.                     |
-| `PUBLIC_URL` / `ORIGIN`                   | Browser origin and OAuth/MCP issuer; use a reachable HTTPS URL in production. |
-| `RP_ID` / `RP_NAME`                       | WebAuthn relying-party identity.                                              |
-| `GOOGLE_*`, `GITHUB_*`, `APPLE_*`         | Optional OIDC providers for sign-in and MCP OAuth.                            |
-| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | Optional AI workout planning.                                                 |
+| Variable                                              | Why it matters                                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `CONVEX_URL`                                          | Required hosted training deployment.                                           |
+| `DATA_DIR` / `DB_PATH`                                | Persistent SQLite, session, push and signing-key storage.                      |
+| `PUBLIC_URL` / `ORIGIN`                               | Browser origin for callbacks and MCP; use a reachable HTTPS URL in production. |
+| `SHARED_AUTH_CLIENT_ID` / `SHARED_AUTH_CLIENT_SECRET` | Required confidential web client.                                              |
+| `ADMIN_SUBS`                                          | Comma-separated shared auth user IDs.                                          |
+| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL`             | Optional AI workout planning.                                                  |
 
 ## Documentation
 

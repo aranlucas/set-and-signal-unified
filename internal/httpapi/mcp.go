@@ -31,11 +31,11 @@ func mcpVersion() string {
 	return "dev"
 }
 
-func (s *Server) verifyMCPToken(_ context.Context, secret string, _ *http.Request) (*mcpauth.TokenInfo, error) {
+func (s *Server) verifyMCPToken(ctx context.Context, secret string, _ *http.Request) (*mcpauth.TokenInfo, error) {
 	if s.OAuth == nil {
 		return nil, mcpauth.ErrInvalidToken
 	}
-	return s.OAuth.VerifyBearer(secret)
+	return s.OAuth.MCPToken(ctx, secret)
 }
 
 type MCPEmptyInput struct{}

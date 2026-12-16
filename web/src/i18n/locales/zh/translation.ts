@@ -6,7 +6,6 @@ export default {
   "account.apiTokens.revoke": "Revoke",
   "account.apiTokens.title": "API tokens",
   "account.browserDoesnTSupportPasskeys": "此浏览器不支持通行密钥——你仍可在本设备上本地使用 Set & Signal。",
-  "account.configureOidc": "",
   "account.continueWithoutAccount": "不用账号继续",
   "account.createNewProfile": "创建新档案",
   "account.createPasskey": "创建通行密钥",

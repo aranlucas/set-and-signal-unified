@@ -40,8 +40,8 @@ file to a brand-new Railway project, create that optional variable or remove its
 entry if AI suggestions should remain disabled.
 
 The generated `opengym2.up.railway.app` hostname is kept as a compatibility
-boundary for existing OAuth clients, passkeys, and bookmarks. Add and verify a
-custom domain before changing `domains`, `ORIGIN`, `PUBLIC_URL`, or `RP_ID`
+boundary for OIDC callbacks, MCP resource identifiers and bookmarks. Add and verify a
+custom domain before changing `domains`, `ORIGIN`, `PUBLIC_URL`, and the registered callback
 together.
 
 ## GitHub Actions

@@ -1,8 +1,5 @@
 import * as v from "valibot";
-import type {
-  PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-} from "@simplewebauthn/browser";
+
 import type { PlanBundle, User } from "@/shared/lib/types.js";
 import { ACCENT_NAMES } from "@/shared/lib/accents.js";
 
@@ -391,39 +388,6 @@ export const aiPlanResponse = v.object({
 export type AiPlanEntry = v.InferOutput<typeof aiSuggestionEntry>;
 
 export type AiPlanResult = v.InferOutput<typeof aiPlanResponse>;
-
-/* ============================== WebAuthn ================================ */
-
-// Only the fields this app relies on are validated; everything else in the
-// WebAuthn JSON passes through untouched via the assertion below.
-const creationOptionsFields = v.object({
-  challenge: v.string(),
-  rp: v.object({ name: v.string() }),
-  user: v.object({ id: v.string(), name: v.string(), displayName: v.string() }),
-  pubKeyCredParams: v.array(v.unknown()),
-});
-
-const requestOptionsFields = v.object({ challenge: v.string() });
-
-const isCreationOptions = (value: unknown): value is PublicKeyCredentialCreationOptionsJSON =>
-  v.is(creationOptionsFields, value);
-
-const isRequestOptions = (value: unknown): value is PublicKeyCredentialRequestOptionsJSON =>
-  v.is(requestOptionsFields, value);
-
-const creationOptions = v.custom<PublicKeyCredentialCreationOptionsJSON>(isCreationOptions);
-
-const requestOptions = v.custom<PublicKeyCredentialRequestOptionsJSON>(isRequestOptions);
-
-export const registrationOptionsResponse = v.object({
-  cid: id,
-  options: v.object({ publicKey: creationOptions }),
-});
-
-export const loginOptionsResponse = v.object({
-  cid: id,
-  options: v.object({ publicKey: requestOptions }),
-});
 
 export const planBundle = v.object({
   opengym_plan: v.literal(2),

@@ -42,7 +42,7 @@ web app; the Android app and the Garmin connector are deployed separately.
 
 ## Backend
 
-`cmd/opengym-api` opens the store, builds auth, OAuth, WebAuthn, push, presence,
+`cmd/opengym-api` opens the store, builds auth, shared OIDC, MCP verification, push, presence,
 AI and Garmin services, and hands them to `internal/httpapi`. `internal/httpapi`
 owns protocol concerns: identity, guards, JSON, routes, static delivery and the
 MCP Streamable HTTP endpoint. It delegates training state and calculations to
@@ -68,9 +68,7 @@ Use direct imports, not barrel files. Route pages stay lazy-loaded from
 
 ## Android sign-in and sync
 
-The 5×5 path works without an account. Sign-in uses the product's OAuth
-authorization-code + PKCE flow in the system browser; the user approves the app
-on `/oauth/consent`. Session material is kept in Expo SecureStore. Cached
+The 5×5 path works without an account. Sign-in uses shared Better Auth with authorization code and PKCE in the system browser. Session material is kept in Expo SecureStore. Cached
 records, drafts and queued operations are partitioned by account.
 
 Finishing a workout writes history, the next 5×5 targets and an outbox entry in

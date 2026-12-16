@@ -1,4 +1,4 @@
-// Package auth implements passkey authentication and signed session cookies.
+// Package auth implements signed session cookies.
 package auth
 
 import (

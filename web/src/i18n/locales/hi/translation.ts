@@ -6,7 +6,6 @@ export default {
   "account.apiTokens.revoke": "Revoke",
   "account.apiTokens.title": "API tokens",
   "account.browserDoesnTSupportPasskeys": "यह ब्राउज़र पासकी सपोर्ट नहीं करता — फिर भी आप इस डिवाइस पर Set & Signal लोकली इस्तेमाल कर सकते हैं।",
-  "account.configureOidc": "",
   "account.continueWithoutAccount": "बिना खाते के जारी रखें",
   "account.createNewProfile": "नई प्रोफ़ाइल बनाएँ",
   "account.createPasskey": "पासकी बनाएँ",

@@ -6,7 +6,7 @@ import (
 	"encoding/json/v2"
 	"io"
 	"net/http"
-	"reflect"
+
 	"slices"
 	"strings"
 	"testing"
@@ -455,9 +455,9 @@ func TestMCPBearerChallenges(t *testing.T) {
 	listTools := map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": map[string]any{"_meta": meta}}
 	sign := func(scope string, expiry *jwt.NumericDate) string {
 		t.Helper()
-		token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-			"sub": "u1", "iss": testOrigin, "aud": testOrigin + "/mcp", "scope": scope, "exp": expiry,
-		}).SignedString(e.sess.Secret)
+		token, err := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+			"sub": "sub1", "iss": "https://auth.aranlucas.workers.dev/api/auth", "aud": testOrigin + "/mcp", "scope": scope, "exp": expiry,
+		}).SignedString(e.signer)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -537,7 +537,7 @@ func TestOAuthMetadata(t *testing.T) {
 				t.Fatal(err)
 			}
 			if resp.StatusCode != http.StatusOK || prm.Resource != testOrigin+"/mcp" ||
-				!slices.Equal(prm.Issuers, []string{testOrigin}) || !slices.Equal(prm.Scopes, []string{"workset"}) {
+				!slices.Equal(prm.Issuers, []string{"https://auth.aranlucas.workers.dev/api/auth"}) || !slices.Equal(prm.Scopes, []string{"workset"}) {
 				t.Fatalf("metadata = %d %+v", resp.StatusCode, prm)
 			}
 		})
@@ -548,19 +548,7 @@ func TestOAuthMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = resp2.Body.Close() }()
-	var as map[string]any
-	if err := json.UnmarshalRead(resp2.Body, &as); err != nil {
-		t.Fatal(err)
-	}
-	if as["authorization_endpoint"] != testOrigin+"/oauth/authorize" {
-		t.Fatalf("authorize = %v", as["authorization_endpoint"])
-	}
-	if as["registration_endpoint"] != testOrigin+"/oauth/register" {
-		t.Fatalf("register = %v", as["registration_endpoint"])
-	}
-	if resp2.StatusCode != http.StatusOK || as["issuer"] != testOrigin || as["token_endpoint"] != testOrigin+"/oauth/token" ||
-		!reflect.DeepEqual(as["grant_types_supported"], []any{"authorization_code", "refresh_token"}) ||
-		!reflect.DeepEqual(as["code_challenge_methods_supported"], []any{"S256"}) {
-		t.Fatalf("authorization metadata = %d %v", resp2.StatusCode, as)
+	if resp2.StatusCode != 404 {
+		t.Fatal("local authorization server still advertised")
 	}
 }

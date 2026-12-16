@@ -29,7 +29,6 @@ type Server struct {
 	Convex   *convex.Client
 	ST       *store.Store
 	Sess     *auth.Sessions
-	WA       *auth.WebAuthn
 	Push     *push.Service
 	Presence *presence.Presence
 	AI       *ai.Client
@@ -52,10 +51,6 @@ func Router(s *Server) http.Handler {
 	r.Get("/api/convex/token", s.convexToken)
 	r.Get("/api/convex/jwks", s.convexJWKS)
 
-	r.Post("/api/register/options", s.registerOptions)
-	r.Post("/api/register/verify", s.registerVerify)
-	r.Post("/api/login/options", s.loginOptions)
-	r.Post("/api/login/verify", s.loginVerify)
 	r.Post("/api/logout", s.logout)
 	r.Post("/api/logout/all", s.logoutAll)
 
@@ -98,7 +93,7 @@ func Router(s *Server) http.Handler {
 	r.Get("/api/ai/status", s.aiStatus)
 	r.Post("/api/ai/next-workout", s.postAINextWorkout)
 
-	// OAuth 2.1 AS + Protected Resource Metadata (MCP / Grok discovery).
+	// Shared sign-in and Protected Resource Metadata (MCP / Grok discovery).
 	if s.OAuth != nil {
 		s.OAuth.Mount(r)
 	}
@@ -137,6 +132,10 @@ func callerOf(r *http.Request) *caller {
 // request context; handlers pick their guard (session / any / admin).
 func (s *Server) resolveCaller(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/mcp" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if c := s.resolve(r); c != nil {
 			r = r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
 		}
@@ -155,7 +154,7 @@ func (s *Server) resolve(r *http.Request) *caller {
 		}
 	}
 	if secret := bearerToken(r); secret != "" && s.OAuth != nil {
-		if ti, err := s.OAuth.VerifyBearer(secret); err == nil && ti != nil {
+		if ti, err := s.OAuth.VerifyBearer(r.Context(), secret); err == nil && ti != nil {
 			if u := s.user(ti.UserID); u != nil {
 				return &caller{user: u}
 			}
@@ -231,9 +230,13 @@ func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) *store.Use
 	return c.user
 }
 
-// isAdmin mirrors upstream: explicit flag or membership in ADMIN_UIDS.
+// isAdmin mirrors upstream: explicit flag or membership in ADMIN_SUBS.
 func (s *Server) isAdmin(u *store.User) bool {
-	return u.Admin || slices.Contains(s.Cfg.AdminUIDs, u.ID)
+	if u.Admin {
+		return true
+	}
+	var sub string
+	return len(s.Cfg.AdminSubs) > 0 && s.ST.DB.QueryRow("SELECT subject FROM oidc_identities WHERE provider='shared' AND user_id=?", u.ID).Scan(&sub) == nil && slices.Contains(s.Cfg.AdminSubs, sub)
 }
 
 // userPayload is the {id,name,admin} shape every auth success returns.

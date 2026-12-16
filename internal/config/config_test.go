@@ -8,34 +8,26 @@ import (
 func TestLoadDefaults(t *testing.T) {
 	t.Setenv("PORT", "")
 	t.Setenv("DATA_DIR", "")
-	t.Setenv("RP_ID", "")
 	t.Setenv("ORIGIN", "")
 	t.Setenv("PUBLIC_URL", "")
 	t.Setenv("RP_NAME", "")
-	t.Setenv("ADMIN_UIDS", "")
+	t.Setenv("ADMIN_SUBS", "")
 	t.Setenv("INVITE_ONLY", "")
 	t.Setenv("SESSION_DAYS", "")
 	t.Setenv("OPENROUTER_API_KEY", "")
 	t.Setenv("OPENROUTER_MODEL", "")
-	t.Setenv("GOOGLE_CLIENT_ID", "")
-	t.Setenv("GOOGLE_CLIENT_SECRET", "")
-	t.Setenv("GITHUB_CLIENT_ID", "")
-	t.Setenv("GITHUB_CLIENT_SECRET", "")
-	t.Setenv("APPLE_CLIENT_ID", "")
-	t.Setenv("APPLE_TEAM_ID", "")
-	t.Setenv("APPLE_KEY_ID", "")
-	t.Setenv("APPLE_PRIVATE_KEY", "")
+	t.Setenv("SHARED_AUTH_CLIENT_ID", "")
+	t.Setenv("SHARED_AUTH_CLIENT_SECRET", "")
 
 	got := Load()
 	want := Config{
 		Port:            "3000",
 		DataDir:         "/data",
 		DBPath:          "/data/opengym.db",
-		RPID:            "localhost",
 		Origin:          "http://localhost:8080",
 		PublicURL:       "http://localhost:8080",
 		RPName:          "Set & Signal",
-		AdminUIDs:       []string{},
+		AdminSubs:       []string{},
 		InviteOnly:      false,
 		SessionDays:     90,
 		OpenRouterKey:   "",
@@ -51,7 +43,6 @@ func TestLoadDefaults(t *testing.T) {
 func TestLoadOverrides(t *testing.T) {
 	t.Setenv("PORT", "8081")
 	t.Setenv("DATA_DIR", "/tmp/og")
-	t.Setenv("RP_ID", "gym.example.com")
 	t.Setenv("ORIGIN", "https://gym.example.com")
 	t.Setenv("RP_NAME", "MyGym")
 	t.Setenv("SESSION_DAYS", "7")
@@ -59,7 +50,7 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("OPENROUTER_MODEL", "openai/gpt-4o")
 
 	got := Load()
-	if got.Port != "8081" || got.DataDir != "/tmp/og" || got.RPID != "gym.example.com" ||
+	if got.Port != "8081" || got.DataDir != "/tmp/og" ||
 		got.Origin != "https://gym.example.com" || got.PublicURL != "https://gym.example.com" ||
 		got.RPName != "MyGym" ||
 		got.SessionDays != 7 || got.OpenRouterKey != "sk-test" || got.OpenRouterModel != "openai/gpt-4o" {
@@ -101,11 +92,11 @@ func TestInviteOnly(t *testing.T) {
 	}
 }
 
-func TestAdminUIDs(t *testing.T) {
-	t.Setenv("ADMIN_UIDS", " a , b,,c  ,")
-	got := Load().AdminUIDs
+func TestAdminSubs(t *testing.T) {
+	t.Setenv("ADMIN_SUBS", " a , b,,c  ,")
+	got := Load().AdminSubs
 	want := []string{"a", "b", "c"}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("AdminUIDs = %q, want %q", got, want)
+		t.Fatalf("AdminSubs = %q, want %q", got, want)
 	}
 }
