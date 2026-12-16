@@ -182,6 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  ws@>=8.0.0 <8.23.2: ^8.23.2
   minimatch@>=11.0.6 <11.0.10: ^11.0.13
   js-yaml@>=4.0.0 <4.3.2: ^4.3.2
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
@@ -1773,7 +1774,7 @@ packages:
   '@expo/ws-tunnel@2.1.2':
     resolution: {integrity: sha512-rL1m6Foo2nsgjT2FTXGJv29ctNopCfNxiP1TRntI4ZJt2+CVAi4S91+9eRHyoBdp/0sAM9XGFEt5poVaiHPziQ==}
     peerDependencies:
-      ws: ^8.0.0
+      ws: ^8.23.2
 
   '@expo/xcpretty@4.4.7':
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
@@ -6672,18 +6673,6 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.23.2:
     resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
     engines: {node: '>=10.0.0'}
@@ -7410,7 +7399,7 @@ snapshots:
       miniflare: 5.20261207.1(@types/node@26.6.11)
       unenv: 2.0.0-rc.24
       vite: 8.4.2(@types/node@26.6.11)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
-      ws: 8.23.1
+      ws: 8.23.2
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
@@ -9918,7 +9907,7 @@ snapshots:
     dependencies:
       esbuild: 0.27.0
       prettier: 3.9.10
-      ws: 8.23.1
+      ws: 8.23.2
     optionalDependencies:
       react: 19.3.0
     transitivePeerDependencies:
@@ -9929,7 +9918,7 @@ snapshots:
     dependencies:
       esbuild: 0.27.0
       prettier: 3.9.10
-      ws: 8.23.1
+      ws: 8.23.2
     optionalDependencies:
       react: 19.3.1
     transitivePeerDependencies:
@@ -11427,7 +11416,7 @@ snapshots:
       sharp: 0.35.5(@types/node@26.6.11)
       undici: 7.30.2
       workerd: 1.20261207.1
-      ws: 8.23.1
+      ws: 8.23.2
       youch: 4.1.0-beta.10
       zod: 4.6.6
     transitivePeerDependencies:
@@ -12585,8 +12574,6 @@ snapshots:
       strip-ansi: 6.0.1
 
   ws@7.5.15: {}
-
-  ws@8.23.1: {}
 
   ws@8.23.2: {}
 
