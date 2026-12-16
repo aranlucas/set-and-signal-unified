@@ -32,6 +32,7 @@ type Server struct {
 	ST               *store.Store
 	Sess             *auth.Sessions
 	access, identity *oidc.IDTokenVerifier
+	provider         *oidc.Provider
 	client           oauth2.Config
 }
 
@@ -48,11 +49,12 @@ func NewWithJWKS(cfg config.Config, st *store.Store, sess *auth.Sessions, jwks s
 	s := &Server{Cfg: cfg, ST: st, Sess: sess}
 	s.access = verifier(s.ResourceURI())
 	s.identity = verifier(cfg.SharedClientID)
+	s.provider = (&oidc.ProviderConfig{IssuerURL: Issuer, UserInfoURL: Issuer + "/oauth2/userinfo"}).NewProvider(ctx)
 	s.client = oauth2.Config{
 		ClientID: cfg.SharedClientID, ClientSecret: cfg.SharedClientSecret,
 		RedirectURL: cfg.PublicURL + callback,
 		Scopes:      []string{"openid", "profile", "email"},
-		Endpoint:    oauth2.Endpoint{AuthURL: Issuer + "/oauth2/authorize", TokenURL: Issuer + "/oauth2/token"},
+		Endpoint:    oauth2.Endpoint{AuthStyle: oauth2.AuthStyleInHeader, AuthURL: Issuer + "/oauth2/authorize", TokenURL: Issuer + "/oauth2/token"},
 	}
 	return s
 }
@@ -157,18 +159,12 @@ func (s *Server) finish(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	tokens, err := s.client.Exchange(ctx, q.Get("code"), oauth2.VerifierOption(cookie.Value))
+	sub, err := s.browserSubject(ctx, q.Get("code"), cookie.Value)
 	if err != nil {
-		http.Error(w, "Sign-in failed", 401)
-		return
-	}
-	raw, _ := tokens.Extra("id_token").(string)
-	id, err := s.identity.Verify(ctx, raw)
-	if err != nil || id.Nonce != binding("nonce", cookie.Value) {
 		http.Error(w, "Invalid identity", 401)
 		return
 	}
-	u, err := s.user(id.Subject)
+	u, err := s.user(sub)
 	if err != nil {
 		http.Error(w, "Account unavailable. Ask the operator to link your account.", 403)
 		return
@@ -185,4 +181,22 @@ func (s *Server) setSessionCookie(w http.ResponseWriter, u *store.User) {
 	}
 	w.Header().Add("Set-Cookie",
 		"gymsid="+val+"; Path=/; Max-Age="+strconv.Itoa(maxAge)+"; HttpOnly;"+secure+" SameSite=Lax")
+}
+
+// The linked local profile owns the display name. Only the verified subject selects it.
+func (s *Server) browserSubject(ctx context.Context, code, verifier string) (string, error) {
+	tokens, err := s.client.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	if err != nil {
+		return "", err
+	}
+	raw, _ := tokens.Extra("id_token").(string)
+	id, err := s.identity.Verify(ctx, raw)
+	if err != nil || id.Subject == "" || id.Nonce != binding("nonce", verifier) {
+		return "", errors.New("invalid identity")
+	}
+	info, err := s.provider.UserInfo(ctx, oauth2.StaticTokenSource(tokens))
+	if err != nil || info.Subject != id.Subject {
+		return "", errors.New("invalid UserInfo subject")
+	}
+	return id.Subject, nil
 }

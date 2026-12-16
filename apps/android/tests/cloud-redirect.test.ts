@@ -16,5 +16,5 @@ it.each(["fivefold", "setandsignalqa"])("uses the registered %s OAuth callback",
 
   Constants.expoConfig.scheme = scheme;
   await expect(signIn("https://product.example")).rejects.toThrow("stop before opening");
-  expect(redirect).toHaveBeenLastCalledWith({ scheme, path: "oauth" });
+  expect(redirect).toHaveBeenLastCalledWith({ scheme, path: "auth/oauth" });
 });

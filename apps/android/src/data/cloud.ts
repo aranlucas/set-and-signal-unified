@@ -328,7 +328,7 @@ export async function signIn(baseInput: string): Promise<void> {
 
   try {
     const scheme = z.string().min(1).parse(Constants.expoConfig?.scheme);
-    const redirectUri = AuthSession.makeRedirectUri({ scheme, path: "oauth" });
+    const redirectUri = AuthSession.makeRedirectUri({ scheme, path: "auth/oauth" });
     const clientId = z.string().optional().parse(process.env.EXPO_PUBLIC_SHARED_AUTH_CLIENT_ID);
 
     if (!clientId) {

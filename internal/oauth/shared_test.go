@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"fmt"
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -95,7 +97,7 @@ func TestShared(t *testing.T) {
 		})
 	}
 }
-func TestBrowserBinding(t *testing.T) {
+func browserProvider(t *testing.T) *httptest.Server {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -108,6 +110,27 @@ func TestBrowserBinding(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/jwks" {
 			_, _ = fmt.Fprintf(w, `{"keys":[%s]}`, keys)
+			return
+		}
+		if r.URL.Path == "/userinfo" {
+			switch r.Header.Get("Authorization") {
+			case "Bearer ok":
+				fmt.Fprint(w, `{"sub":"subject","name":"Test"}`)
+			case "Bearer mismatch":
+				fmt.Fprint(w, `{"sub":"another"}`)
+			default:
+				w.WriteHeader(401)
+			}
+			return
+		}
+		client, secret, ok := r.BasicAuth()
+		if r.FormValue("client_secret") != "" || !ok || client != "web" || secret != "fixture" {
+			w.WriteHeader(401)
+			fmt.Fprint(w, `{"error":"invalid_client"}`)
+			return
+		}
+		if r.FormValue("code") == "missing" {
+			fmt.Fprint(w, `{"access_token":"ok"}`)
 			return
 		}
 		nonce := binding("nonce", r.FormValue("code_verifier"))
@@ -128,9 +151,44 @@ func TestBrowserBinding(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		_, _ = fmt.Fprintf(w, `{"access_token":"unused","id_token":"%s"}`, raw)
+		_, _ = fmt.Fprintf(w, `{"access_token":"%s","id_token":"%s"}`, r.FormValue("code"), raw)
 	}))
-	defer provider.Close()
+	t.Cleanup(provider.Close)
+	return provider
+}
+func configureBrowserProvider(t *testing.T, s *Server, provider *httptest.Server) {
+	s.client.Endpoint.TokenURL = provider.URL + "/token"
+	s.provider = (&oidc.ProviderConfig{IssuerURL: Issuer, UserInfoURL: provider.URL + "/userinfo"}).NewProvider(t.Context())
+}
+func TestBrowserSubject(t *testing.T) {
+	provider := browserProvider(t)
+	s := NewWithJWKS(config.Config{PublicURL: "https://example.org", SharedClientID: "web", SharedClientSecret: "fixture"}, nil, nil, provider.URL+"/jwks")
+	configureBrowserProvider(t, s, provider)
+	for _, code := range []string{"ok", "mismatch", "bad", "missing", "issuer", "RS384"} {
+		t.Run(code, func(t *testing.T) {
+			sub, err := s.browserSubject(t.Context(), code, "verifier")
+			if code == "ok" {
+				if err != nil || sub != "subject" {
+					t.Fatal("expected verified subject")
+				}
+			} else if err == nil || sub != "" {
+				t.Fatal("unexpected identity")
+			}
+		})
+	}
+	t.Run("body credentials", func(t *testing.T) {
+		client := s.client
+		client.Endpoint.AuthStyle = oauth2.AuthStyleInParams
+		_, err := client.Exchange(t.Context(), "ok", oauth2.VerifierOption("verifier"))
+		if rejection, ok := err.(*oauth2.RetrieveError); !ok || rejection.ErrorCode != "invalid_client" {
+			t.Fatal("expected invalid_client")
+		}
+	})
+}
+
+func TestBrowserBinding(t *testing.T) {
+	provider := browserProvider(t)
+
 	st, err := store.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +205,7 @@ func TestBrowserBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := NewWithJWKS(config.Config{PublicURL: "https://example.org", SharedClientID: "web", SharedClientSecret: "fixture"}, st, sess, provider.URL+"/jwks")
-	s.client.Endpoint.TokenURL = provider.URL + "/token"
+	configureBrowserProvider(t, s, provider)
 	start := httptest.NewRecorder()
 	s.login(start, httptest.NewRequest("GET", "/api/auth/login", nil))
 	location, err := start.Result().Location()
@@ -162,7 +220,7 @@ func TestBrowserBinding(t *testing.T) {
 		name, code string
 		want       int
 	}{{"foreign browser", "ok", 400},
-		{"wrong nonce", "bad", 401},
+		{"wrong subject", "mismatch", 401}, {"missing ID token", "missing", 401}, {"wrong nonce", "bad", 401},
 		{"wrong issuer", "issuer", 401},
 		{"wrong algorithm", "RS384", 401},
 		{"valid", "ok", 303}} {

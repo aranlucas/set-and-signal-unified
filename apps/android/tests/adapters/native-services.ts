@@ -14,10 +14,12 @@ import type {
 } from "expo-widgets";
 import type { ReactElement } from "react";
 
-const sqliteAdapter = createSqliteAdapter().database;
+let sqliteAdapter: ReturnType<typeof createSqliteAdapter> | undefined;
 
 export function openDatabaseSync(_name: string) {
-  return sqliteAdapter;
+  sqliteAdapter ??= createSqliteAdapter();
+
+  return sqliteAdapter.database;
 }
 
 export interface SnackbarMessage {
