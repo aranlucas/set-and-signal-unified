@@ -1,5 +1,5 @@
 // Command opengym-api wires every backend subsystem together and serves it:
-// config → SQLite store → sessions → WebAuthn → push → presence → AI →
+// config → SQLite store → sessions → shared sign-in → push → presence → AI →
 // chi router, with the SPA (embedded or WEB_DIST) mounted in front.
 package main
 
@@ -61,6 +61,9 @@ func run() error {
 	if cfg.ConvexURL == "" {
 		return errors.New("CONVEX_URL is required; configure the training deployment before starting the hosted API")
 	}
+	if cfg.SharedClientID == "" || cfg.SharedClientSecret == "" || cfg.PublicURL == "" {
+		return errors.New("SHARED_AUTH_CLIENT_ID, SHARED_AUTH_CLIENT_SECRET and a public origin are required")
+	}
 	a, err := wire(cfg)
 	if err != nil {
 		return err
@@ -119,10 +122,7 @@ func wire(cfg config.Config) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	wa, err := auth.New(st, cfg)
-	if err != nil {
-		return nil, err
-	}
+
 	pushSvc, err := push.New(cfg.DataDir, st, vapidSubject(cfg))
 	if err != nil {
 		return nil, err
@@ -140,7 +140,6 @@ func wire(cfg config.Config) (*app, error) {
 		Convex:   convexClient,
 		ST:       st,
 		Sess:     sess,
-		WA:       wa,
 		Push:     pushSvc,
 		Presence: presence.New(),
 		AI:       ai.New(cfg.OpenRouterKey, cfg.OpenRouterModel, cfg.Origin),
@@ -171,12 +170,7 @@ func (a *app) runBackground(ctx context.Context) {
 				if err := a.st.CleanExpiredChallenges(now); err != nil {
 					log.Printf("challenge sweep: %v", err)
 				}
-				if err := a.st.CleanExpiredOAuthCodes(now); err != nil {
-					log.Printf("OAuth code sweep: %v", err)
-				}
-				if err := a.st.CleanExpiredOAuthRefresh(now); err != nil {
-					log.Printf("OAuth refresh sweep: %v", err)
-				}
+
 			}
 		}
 	}()

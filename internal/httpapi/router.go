@@ -29,7 +29,6 @@ type Server struct {
 	Convex   *convex.Client
 	ST       *store.Store
 	Sess     *auth.Sessions
-	WA       *auth.WebAuthn
 	Push     *push.Service
 	Presence *presence.Presence
 	AI       *ai.Client
@@ -43,33 +42,31 @@ type Server struct {
 // Router builds the chi mux with the exact upstream route table
 // (server.js lines 379–855).
 func Router(s *Server) http.Handler {
-	r := chi.NewRouter()
-	r.Use(s.resolveCaller)
+	mux := chi.NewRouter()
+	r := mux.With(s.resolveCaller)
+	native := mux.With(s.requireBearer)
+	shared := mux.With(s.resolveAppCaller)
 
 	r.Get("/api/health", s.health)
 	r.Get("/api/config", s.config)
 	r.Get("/api/me", s.me)
-	r.Get("/api/convex/token", s.convexToken)
+	shared.Get("/api/convex/token", s.convexToken)
 	r.Get("/api/convex/jwks", s.convexJWKS)
 
-	r.Post("/api/register/options", s.registerOptions)
-	r.Post("/api/register/verify", s.registerVerify)
-	r.Post("/api/login/options", s.loginOptions)
-	r.Post("/api/login/verify", s.loginVerify)
 	r.Post("/api/logout", s.logout)
 	r.Post("/api/logout/all", s.logoutAll)
 
 	r.Get("/api/data", s.getData)
-	r.Get("/api/native/me", s.nativeIdentity)
+	native.Get("/api/native/me", s.nativeIdentity)
 	r.Post("/api/workout/import", s.importWorkout)
-	r.Post("/api/workout/finalize", s.finalizeWorkout)
-	r.Get("/api/garmin/status", s.garminStatus)
-	r.Post("/api/garmin/connect", s.garminConnect)
+	native.Post("/api/workout/finalize", s.finalizeWorkout)
+	shared.Get("/api/garmin/status", s.garminStatus)
+	shared.Post("/api/garmin/connect", s.garminConnect)
 	r.Get("/api/garmin/callback", s.garminCallback)
-	r.Post("/api/garmin/disconnect", s.garminDisconnect)
-	r.Get("/api/garmin/day", s.garminDay)
-	r.Get("/api/garmin/activity", s.garminActivity)
-	r.Post("/api/garmin/workout", s.garminPublish)
+	shared.Post("/api/garmin/disconnect", s.garminDisconnect)
+	shared.Get("/api/garmin/day", s.garminDay)
+	shared.Get("/api/garmin/activity", s.garminActivity)
+	shared.Post("/api/garmin/workout", s.garminPublish)
 
 	r.Post("/api/routine", s.postRoutine)
 	r.Post("/api/routines", s.postRoutines)
@@ -91,29 +88,27 @@ func Router(s *Server) http.Handler {
 	r.Get("/api/admin/users", s.adminUsers)
 	r.Get("/api/admin/user", s.adminUser)
 	r.Post("/api/admin/user/disable", s.adminDisable)
-	r.Get("/api/admin/invites", s.adminInvites)
-	r.Post("/api/admin/invites/new", s.adminNewInvite)
-	r.Post("/api/admin/invites/revoke", s.adminRevokeInvite)
 
 	r.Get("/api/ai/status", s.aiStatus)
 	r.Post("/api/ai/next-workout", s.postAINextWorkout)
 
-	// OAuth 2.1 AS + Protected Resource Metadata (MCP / Grok discovery).
+	// Shared sign-in and Protected Resource Metadata (MCP / Grok discovery).
 	if s.OAuth != nil {
 		s.OAuth.Mount(r)
 	}
 
 	// MCP over streamable HTTP: POST/GET/DELETE are dispatched inside the
 	// SDK handler; bearer-token auth is enforced before it.
-	mcpH := s.mcpHandler()
-	r.Method(http.MethodPost, "/mcp", mcpH)
-	r.Method(http.MethodGet, "/mcp", mcpH)
-	r.Method(http.MethodDelete, "/mcp", mcpH)
+	mcpH := mcpCORS(s.mcpHandler())
+	mux.Method(http.MethodOptions, "/mcp", mcpH)
+	mux.Method(http.MethodPost, "/mcp", mcpH)
+	mux.Method(http.MethodGet, "/mcp", mcpH)
+	mux.Method(http.MethodDelete, "/mcp", mcpH)
 
 	notFound := func(w http.ResponseWriter, _ *http.Request) { writeErr(w, http.StatusNotFound, "not found") }
-	r.NotFound(notFound)
-	r.MethodNotAllowed(notFound)
-	return r
+	mux.NotFound(notFound)
+	mux.MethodNotAllowed(notFound)
+	return mux
 }
 
 // ---------- caller resolution ----------
@@ -144,6 +139,35 @@ func (s *Server) resolveCaller(next http.Handler) http.Handler {
 	})
 }
 
+// Android and web share Convex and Garmin routes. A supplied Authorization
+// header is authoritative even when a browser session cookie is also present.
+func (s *Server) resolveAppCaller(next http.Handler) http.Handler {
+	bearer := s.requireBearer(next)
+	web := s.resolveCaller(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.Header.Values("Authorization")) != 0 {
+			bearer.ServeHTTP(w, r)
+			return
+		}
+		web.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) requireBearer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c := s.resolveBearer(r); c != nil {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, c)))
+			return
+		}
+		challenge := "Bearer"
+		if s.OAuth != nil {
+			challenge += fmt.Sprintf(` resource_metadata=%q, scope=%q`, s.OAuth.ResourceMetadataURL(), oauth.ScopeRead)
+		}
+		w.Header().Set("WWW-Authenticate", challenge)
+		unauthorized(w)
+	})
+}
+
 // resolve mirrors upstream auth(req): cookie session first, then bearer.
 // Disabled accounts are locked out of both.
 func (s *Server) resolve(r *http.Request) *caller {
@@ -154,8 +178,15 @@ func (s *Server) resolve(r *http.Request) *caller {
 			}
 		}
 	}
+	return s.resolveBearer(r)
+}
+
+func (s *Server) resolveBearer(r *http.Request) *caller {
+	if len(r.Header.Values("Authorization")) != 1 {
+		return nil
+	}
 	if secret := bearerToken(r); secret != "" && s.OAuth != nil {
-		if ti, err := s.OAuth.VerifyBearer(secret); err == nil && ti != nil {
+		if ti, err := s.OAuth.VerifyBearer(r.Context(), secret); err == nil && ti != nil {
 			if u := s.user(ti.UserID); u != nil {
 				return &caller{user: u}
 			}
@@ -231,9 +262,10 @@ func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) *store.Use
 	return c.user
 }
 
-// isAdmin mirrors upstream: explicit flag or membership in ADMIN_UIDS.
+// Only shared subjects in ADMIN_SUBS grant administrative access.
 func (s *Server) isAdmin(u *store.User) bool {
-	return u.Admin || slices.Contains(s.Cfg.AdminUIDs, u.ID)
+	var sub string
+	return len(s.Cfg.AdminSubs) > 0 && s.ST.DB.QueryRow("SELECT subject FROM oidc_identities WHERE provider='shared' AND user_id=?", u.ID).Scan(&sub) == nil && slices.Contains(s.Cfg.AdminSubs, sub)
 }
 
 // userPayload is the {id,name,admin} shape every auth success returns.

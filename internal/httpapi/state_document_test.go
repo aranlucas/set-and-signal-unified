@@ -68,7 +68,7 @@ func TestRESTMutationsPreserveClientOwnedJSON(t *testing.T) {
 
 func TestAdminDrillDownPreservesJSONNumbers(t *testing.T) {
 	e := newTestEnv(t)
-	e.srv.Cfg.AdminUIDs = []string{"u1"}
+	e.srv.Cfg.AdminSubs = []string{"sub1"}
 	const seed = `{"workouts":[{"id":9007199254740993}],"bodyweight":[{"d":"2026-09-01","w":75,"future":0.1234567890123456789}]}`
 	if err := e.st.WriteState("u1", jsontext.Value(seed)); err != nil {
 		t.Fatal(err)

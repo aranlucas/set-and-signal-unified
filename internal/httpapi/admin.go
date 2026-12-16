@@ -1,13 +1,10 @@
 package httpapi
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/aranlucas/set-and-signal-unified/internal/store"
@@ -75,10 +72,9 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 		rows = append(rows, s.adminUserRow(u))
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Users      []adminUserSummary `json:"users"`
-		InviteOnly bool               `json:"invite_only"`
-		Now        int64              `json:"now"`
-	}{Users: rows, InviteOnly: s.Cfg.InviteOnly, Now: time.Now().UnixMilli()})
+		Users []adminUserSummary `json:"users"`
+		Now   int64              `json:"now"`
+	}{Users: rows, Now: time.Now().UnixMilli()})
 }
 
 // GET /api/admin/user?id=… — drill-down: full workout history + body-weight
@@ -190,127 +186,4 @@ func (s *Server) adminDisable(w http.ResponseWriter, r *http.Request) {
 		ID       string `json:"id"`
 		Disabled bool   `json:"disabled"`
 	}{OK: true, ID: u.ID, Disabled: disabled})
-}
-
-// GET /api/admin/invites — every invite plus usedBy uid → name resolved for
-// display.
-func (s *Server) adminInvites(w http.ResponseWriter, r *http.Request) {
-	admin := s.requireAdmin(w, r)
-	if admin == nil {
-		return
-	}
-	invites, err := s.ST.Invites()
-	if err != nil {
-		serverError(w)
-		return
-	}
-	out := make([]inviteResponse, 0, len(invites))
-	for _, i := range invites {
-		var usedByName *string
-		if i.UsedBy != "" {
-			if u, err := s.ST.UserByID(i.UsedBy); err == nil && u != nil { // upstream finds disabled users too
-				usedByName = new(u.Name)
-			}
-		}
-		out = append(out, inviteResponse{
-			Code: i.Code, Note: i.Note, CreatedBy: i.CreatedBy, Created: i.Created,
-			UsedBy: i.UsedBy, UsedAt: i.UsedAt, Revoked: i.Revoked, UsedByName: usedByName,
-		})
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Invites    []inviteResponse `json:"invites"`
-		InviteOnly bool             `json:"invite_only"`
-	}{Invites: out, InviteOnly: s.Cfg.InviteOnly})
-}
-
-// POST /api/admin/invites/new — mints a 16-hex-char code (64 bits; the app
-// has no rate limiting by design, so the code itself is what isn't worth
-// guessing). Codes already in the database keep working — validation is an
-// exact string compare, never a length or format check.
-func (s *Server) adminNewInvite(w http.ResponseWriter, r *http.Request) {
-	admin := s.requireAdmin(w, r)
-	if admin == nil {
-		return
-	}
-	var body struct {
-		Note string `json:"note" validate:"max=60"`
-	}
-	if !readValidatedJSON(w, r, &body) {
-		return
-	}
-	existing, err := s.ST.Invites()
-	if err != nil {
-		serverError(w)
-		return
-	}
-	known := map[string]bool{}
-	for _, i := range existing {
-		known[i.Code] = true
-	}
-	var code string
-	for {
-		var raw [8]byte
-		if _, err := rand.Read(raw[:]); err != nil {
-			serverError(w)
-			return
-		}
-		code = strings.ToUpper(hex.EncodeToString(raw[:]))
-		if !known[code] {
-			break
-		}
-	}
-	invite := store.Invite{
-		Code:      code,
-		Note:      body.Note,
-		CreatedBy: admin.ID,
-		Created:   time.Now().UTC().Format("2006-01-02T15:04:05.000Z07:00"),
-	}
-	if err := s.ST.UpsertInvite(invite); err != nil {
-		serverError(w)
-		return
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Invite store.Invite `json:"invite"`
-	}{Invite: invite})
-}
-
-// POST /api/admin/invites/revoke — deletes an unused code; used codes stay
-// forever so the audit trail survives.
-func (s *Server) adminRevokeInvite(w http.ResponseWriter, r *http.Request) {
-	admin := s.requireAdmin(w, r)
-	if admin == nil {
-		return
-	}
-	var body struct {
-		Code string `json:"code" validate:"required"`
-	}
-	if !readValidatedJSON(w, r, &body) {
-		return
-	}
-	code := strings.ToUpper(body.Code)
-	invites, err := s.ST.Invites()
-	if err != nil {
-		serverError(w)
-		return
-	}
-	var found *store.Invite
-	for i := range invites {
-		if invites[i].Code == code {
-			found = &invites[i]
-			break
-		}
-	}
-	if found == nil {
-		writeErr(w, http.StatusNotFound, "no such code")
-		return
-	}
-	if found.UsedBy != "" {
-		writeErr(w, http.StatusBadRequest, "already used — cannot revoke")
-		return
-	}
-	if err := s.ST.DeleteInvite(found.Code); err != nil {
-		serverError(w)
-		return
-	}
-	writeJSON(w, http.StatusOK, okResponse{OK: true})
 }

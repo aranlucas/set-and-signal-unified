@@ -1,8 +1,5 @@
 import * as v from "valibot";
-import type {
-  PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-} from "@simplewebauthn/browser";
+
 import type { PlanBundle, User } from "@/shared/lib/types.js";
 import { ACCENT_NAMES } from "@/shared/lib/accents.js";
 
@@ -292,7 +289,6 @@ export const sessionResponse = v.object({ user: v.nullable(userSchema) });
 export const authResponse = v.object({ user: userSchema });
 
 export const configResponse = v.object({
-  invite_only: v.boolean(),
   oidc_providers: v.optional(v.array(v.string())),
   mcp_url: v.optional(v.string()),
 });
@@ -328,12 +324,6 @@ const adminUser = v.object({
   live: v.optional(v.nullable(adminLiveInfo)),
 });
 
-const adminInvite = v.object({
-  code: v.pipe(v.string(), v.minLength(1)),
-  usedBy: v.optional(v.nullable(v.string())),
-  usedByName: v.optional(v.nullable(v.string())),
-});
-
 const adminRoutineSummary = v.object({
   id,
   name: v.string(),
@@ -343,15 +333,7 @@ const adminRoutineSummary = v.object({
 
 export const adminUsersResponse = v.object({
   users: v.array(adminUser),
-  invite_only: v.optional(v.boolean()),
 });
-
-export const adminInvitesResponse = v.object({
-  invites: v.array(adminInvite),
-  invite_only: v.optional(v.boolean()),
-});
-
-export const adminInviteResponse = v.object({ invite: adminInvite });
 
 export const adminUserResponse = v.object({
   user: adminUser,
@@ -392,39 +374,6 @@ export type AiPlanEntry = v.InferOutput<typeof aiSuggestionEntry>;
 
 export type AiPlanResult = v.InferOutput<typeof aiPlanResponse>;
 
-/* ============================== WebAuthn ================================ */
-
-// Only the fields this app relies on are validated; everything else in the
-// WebAuthn JSON passes through untouched via the assertion below.
-const creationOptionsFields = v.object({
-  challenge: v.string(),
-  rp: v.object({ name: v.string() }),
-  user: v.object({ id: v.string(), name: v.string(), displayName: v.string() }),
-  pubKeyCredParams: v.array(v.unknown()),
-});
-
-const requestOptionsFields = v.object({ challenge: v.string() });
-
-const isCreationOptions = (value: unknown): value is PublicKeyCredentialCreationOptionsJSON =>
-  v.is(creationOptionsFields, value);
-
-const isRequestOptions = (value: unknown): value is PublicKeyCredentialRequestOptionsJSON =>
-  v.is(requestOptionsFields, value);
-
-const creationOptions = v.custom<PublicKeyCredentialCreationOptionsJSON>(isCreationOptions);
-
-const requestOptions = v.custom<PublicKeyCredentialRequestOptionsJSON>(isRequestOptions);
-
-export const registrationOptionsResponse = v.object({
-  cid: id,
-  options: v.object({ publicKey: creationOptions }),
-});
-
-export const loginOptionsResponse = v.object({
-  cid: id,
-  options: v.object({ publicKey: requestOptions }),
-});
-
 export const planBundle = v.object({
   opengym_plan: v.literal(2),
   exported: isoDate,
@@ -459,13 +408,9 @@ export type AdminLiveInfo = v.InferOutput<typeof adminLiveInfo>;
 
 export type AdminUser = v.InferOutput<typeof adminUser>;
 
-export type AdminInvite = v.InferOutput<typeof adminInvite>;
-
 export type AdminRoutineSummary = v.InferOutput<typeof adminRoutineSummary>;
 
 export type AdminUsersResponse = v.InferOutput<typeof adminUsersResponse>;
-
-export type AdminInvitesResponse = v.InferOutput<typeof adminInvitesResponse>;
 
 export type AdminUserResponse = v.InferOutput<typeof adminUserResponse>;
 

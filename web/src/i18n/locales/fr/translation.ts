@@ -6,7 +6,6 @@ export default {
   "account.apiTokens.revoke": "Revoke",
   "account.apiTokens.title": "API tokens",
   "account.browserDoesnTSupportPasskeys": "Ce navigateur ne prend pas en charge les passkeys — tu peux quand même utiliser Set & Signal localement sur cet appareil.",
-  "account.configureOidc": "",
   "account.continueWithoutAccount": "Continuer sans compte",
   "account.createNewProfile": "Créer un nouveau profil",
   "account.createPasskey": "Créer une passkey",

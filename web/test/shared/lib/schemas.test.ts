@@ -10,8 +10,8 @@ import { DEFAULT_APP_STATE } from "@/domain/training/default-state";
 
 describe("runtime payload schemas", () => {
   it("accepts the small public config contract", () => {
-    expect(parsePayload(configResponse, { invite_only: true })).toEqual({
-      invite_only: true,
+    expect(parsePayload(configResponse, { mcp_url: "https://example.org/mcp" })).toEqual({
+      mcp_url: "https://example.org/mcp",
     });
   });
 

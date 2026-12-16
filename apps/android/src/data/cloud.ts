@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { randomUUID } from "expo-crypto";
 import {
   hostedProfileSchema,
@@ -17,6 +18,8 @@ import {
 import { useSyncExternalStore } from "react";
 import { ConvexClient, type ConvexClientOptions } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
+import { createAuthClient } from "better-auth/client";
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import * as AuthSession from "expo-auth-session";
 import * as SecureStore from "expo-secure-store";
 import { z } from "zod";
@@ -45,7 +48,7 @@ import {
   cloudChangeSchema,
 } from "./cloud-storage";
 
-const SESSION_KEY = "set-and-signal-session";
+const SESSION_KEY = "set-and-signal-shared-session";
 
 const sessionSchema = z.object({
   base: z.url(),
@@ -124,8 +127,50 @@ export function cloudSnapshot() {
   return snapshot;
 }
 
-function discovery(base: string): AuthSession.DiscoveryDocument {
-  return { authorizationEndpoint: base + "/oauth/authorize", tokenEndpoint: base + "/oauth/token" };
+const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+
+const discovery = {
+  authorizationEndpoint: issuer + "/oauth2/authorize",
+  tokenEndpoint: issuer + "/oauth2/token",
+} satisfies AuthSession.DiscoveryDocument;
+
+const authClient = createAuthClient({
+  baseURL: issuer,
+  plugins: [oauthProviderClient()],
+  fetchOptions: {
+    customFetchImpl: (input, init) => globalThis.fetch(input, init),
+    redirect: "error",
+    retry: 0,
+    credentials: "omit",
+  },
+});
+
+const tokenResponse = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1).optional(),
+  expires_in: z.number().positive(),
+});
+
+async function sharedTokens(parameters: Record<string, string>) {
+  const response = await authClient.$fetch("/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(parameters).toString(),
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if (response.error) {
+    throw new Error("Shared sign-in failed. Please sign in again.");
+  }
+
+  const tokens = tokenResponse.parse(response.data);
+
+  return {
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token,
+    expiresIn: tokens.expires_in,
+    issuedAt: Math.floor(Date.now() / 1000),
+  };
 }
 
 function persist(credentials: Session | null): Promise<void> {
@@ -173,10 +218,12 @@ async function token(): Promise<string> {
         throw new Error("Sign in again to synchronize");
       }
 
-      const refreshed = await AuthSession.refreshAsync(
-        { clientId: current.clientId, refreshToken: current.refreshToken },
-        discovery(current.base),
-      );
+      const refreshed = await sharedTokens({
+        grant_type: "refresh_token",
+        client_id: current.clientId,
+        refresh_token: current.refreshToken,
+        resource: current.base + "/mcp",
+      });
 
       // An account change during refresh cannot resurrect a signed-out session.
       if (generation !== started) {
@@ -188,7 +235,7 @@ async function token(): Promise<string> {
         accessToken: refreshed.accessToken,
         refreshToken: refreshed.refreshToken ?? current.refreshToken,
         issuedAt: refreshed.issuedAt,
-        expiresIn: refreshed.expiresIn ?? 3600,
+        expiresIn: refreshed.expiresIn,
       });
     })().finally(() => {
       refreshing = undefined;
@@ -278,39 +325,27 @@ export async function signIn(baseInput: string): Promise<void> {
 
   const base = url.origin;
   publish({ phase: "loading", error: "" });
-  const redirectUri = AuthSession.makeRedirectUri({ path: "oauth" });
 
   try {
-    const response = await fetch(base + "/oauth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        client_name: "Set & Signal Android",
-        redirect_uris: [redirectUri],
-        token_endpoint_auth_method: "none",
-        grant_types: ["authorization_code", "refresh_token"],
-        scope: "openid workset offline_access",
-      }),
-      signal: AbortSignal.timeout(30000),
-    });
+    const scheme = z.string().min(1).parse(Constants.expoConfig?.scheme);
+    const redirectUri = AuthSession.makeRedirectUri({ scheme, path: "auth/oauth" });
+    const clientId = z.string().optional().parse(process.env.EXPO_PUBLIC_SHARED_AUTH_CLIENT_ID);
 
-    if (!response.ok) {
-      throw new Error("Could not register this device with the server");
+    if (!clientId) {
+      throw new Error("EXPO_PUBLIC_SHARED_AUTH_CLIENT_ID is required");
     }
 
-    const registered = z.object({ client_id: z.string() }).parse(await response.json());
-
     const request = new AuthSession.AuthRequest({
-      clientId: registered.client_id,
+      clientId,
       redirectUri,
       responseType: AuthSession.ResponseType.Code,
       usePKCE: true,
-      scopes: ["openid", "workset", "offline_access"],
+      scopes: ["workset", "offline_access"],
       extraParams: { resource: base + "/mcp" },
     });
 
-    await request.makeAuthUrlAsync(discovery(base));
-    const result = await request.promptAsync(discovery(base));
+    await request.makeAuthUrlAsync(discovery);
+    const result = await request.promptAsync(discovery);
 
     if (result.type !== "success") {
       throw new Error("Sign-in cancelled");
@@ -320,15 +355,14 @@ export async function signIn(baseInput: string): Promise<void> {
       throw new Error("Could not verify sign-in");
     }
 
-    const tokens = await AuthSession.exchangeCodeAsync(
-      {
-        clientId: registered.client_id,
-        code: result.params.code,
-        redirectUri,
-        extraParams: { code_verifier: request.codeVerifier },
-      },
-      discovery(base),
-    );
+    const tokens = await sharedTokens({
+      grant_type: "authorization_code",
+      client_id: clientId,
+      code: result.params.code,
+      redirect_uri: redirectUri,
+      code_verifier: request.codeVerifier,
+      resource: base + "/mcp",
+    });
 
     const identity = await fetch(base + "/api/native/me", {
       headers: { Authorization: `Bearer ${tokens.accessToken}` },
@@ -347,11 +381,11 @@ export async function signIn(baseInput: string): Promise<void> {
     await persist({
       base,
       user,
-      clientId: registered.client_id,
+      clientId,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       issuedAt: tokens.issuedAt,
-      expiresIn: tokens.expiresIn ?? 3600,
+      expiresIn: tokens.expiresIn,
     });
     await connect();
   } catch (error) {

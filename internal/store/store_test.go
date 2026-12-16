@@ -60,7 +60,7 @@ func openTest(t *testing.T) *Store {
 func TestOpenCreatesMaintenanceIndexes(t *testing.T) {
 	st := openTest(t)
 
-	want := []string{"push_subs_user_id", "challenges_exp", "oauth_codes_exp", "oauth_refresh_exp"}
+	want := []string{"push_subs_user_id", "challenges_exp", "shared_user"}
 	for _, index := range want {
 		var name string
 		if err := st.DB.QueryRow(

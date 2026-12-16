@@ -12,13 +12,8 @@ import { MetricCard } from "@/shared/components/MetricCard";
 import { Button } from "@/shared/ui/button";
 import { toast } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
-import {
-  adminInviteResponse,
-  adminInvitesResponse,
-  adminUserResponse,
-  adminUsersResponse,
-} from "@/shared/lib/schemas";
-import type { AdminLiveInfo, AdminUser, AdminInvite } from "@/shared/lib/schemas";
+import { adminUserResponse, adminUsersResponse } from "@/shared/lib/schemas";
+import type { AdminLiveInfo, AdminUser } from "@/shared/lib/schemas";
 import type { SheetClose } from "@/shared/lib/types";
 import {
   AlertDialog,
@@ -39,8 +34,6 @@ type UserDetailProps = {
 };
 
 type DisableMutationProps = { uid: string; disabled: boolean };
-
-type InvitesCardProps = { invites: AdminInvite[] | undefined };
 
 type LiveUser = AdminUser & { live: AdminLiveInfo };
 
@@ -231,99 +224,6 @@ function UserDetail({ id, onChanged, close }: UserDetailProps) {
   );
 }
 
-function InvitesCard({ invites }: InvitesCardProps) {
-  const queryClient = useQueryClient();
-
-  const generateInviteMutation = useMutation({
-    mutationFn: () =>
-      apiParsed("/api/admin/invites/new", adminInviteResponse, {
-        method: "POST",
-        body: "{}",
-      }),
-    onSuccess: ({ invite }) => {
-      navigator.clipboard?.writeText(invite.code).catch(() => {});
-      toast("Code " + invite.code + " created & copied");
-      void queryClient.invalidateQueries({ queryKey: ["admin", "invites"] }).catch(console.error);
-    },
-    onError: (e) => toast(e.message),
-  });
-
-  const revokeInviteMutation = useMutation({
-    mutationFn: (code: string) =>
-      api("/api/admin/invites/revoke", {
-        method: "POST",
-        body: JSON.stringify({ code }),
-      }),
-    onSuccess: () => {
-      toast("Code revoked");
-      void queryClient.invalidateQueries({ queryKey: ["admin", "invites"] }).catch(console.error);
-    },
-    onError: (e) => toast(e.message),
-  });
-
-  const inviteList = invites || [];
-  const unusedInvites = inviteList.filter((invite) => !invite.usedBy);
-  const redeemedInvites = inviteList.filter((invite) => invite.usedBy);
-
-  return (
-    <div className="mb-3 rounded-lg bg-card p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="m-0 text-sm font-normal tracking-tight text-foreground/60">Invite codes</h2>
-        <Button
-          variant="default"
-          size="sm"
-          onClick={() => {
-            if (!generateInviteMutation.isPending) {
-              generateInviteMutation.mutate();
-            }
-          }}
-        >
-          <Icon name="plus" />
-          Generate
-        </Button>
-      </div>
-      <div className="my-1.5 mb-2.5 text-sm leading-snug text-foreground/60">
-        {unusedInvites.length} unused · {redeemedInvites.length} redeemed
-      </div>
-      {unusedInvites.map((invite) => (
-        <div
-          key={invite.code}
-          className="flex items-center justify-between gap-3 border-b border-border/60 px-0.5 py-2"
-        >
-          <Button
-            variant="plain"
-            type="button"
-            className="h-min"
-            onClick={() => {
-              navigator.clipboard?.writeText(invite.code).catch(() => {});
-              toast("Copied " + invite.code);
-            }}
-          >
-            <span className="font-mono font-medium tracking-wider">{invite.code}</span>
-          </Button>
-          <Button
-            variant="square"
-            className="flex h-7.5 w-8 flex-none items-center justify-center active:scale-95"
-            onClick={() => revokeInviteMutation.mutate(invite.code)}
-            aria-label="revoke"
-          >
-            <Icon name="trash" className="text-destructive" />
-          </Button>
-        </div>
-      ))}
-      {redeemedInvites.map((invite) => (
-        <div
-          key={invite.code}
-          className="flex items-center justify-between gap-3 px-0.5 py-2 text-sm text-muted-foreground"
-        >
-          <span className="font-mono">{invite.code}</span>
-          <span>→ {invite.usedByName || "used"}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function AdminContent() {
   const navigate = useNavigate();
   const user = useStore((state) => state.user);
@@ -340,12 +240,6 @@ function AdminContent() {
     refetchInterval: 15000,
   });
 
-  const invitesQuery = useQuery({
-    queryKey: ["admin", "invites"],
-    queryFn: () => apiParsed("/api/admin/invites", adminInvitesResponse),
-    enabled: isAdmin,
-  });
-
   const [currentTime] = useState(() => Date.now());
 
   if (!isAdmin) {
@@ -353,7 +247,6 @@ function AdminContent() {
   }
 
   const users = usersQuery.data;
-  const invites = invitesQuery.data?.invites;
 
   const openUser = (id: string) => setDetailUserId(id);
   const userList = users?.users || [];
@@ -387,7 +280,6 @@ function AdminContent() {
           className="flex size-9 flex-none items-center justify-center active:scale-95"
           onClick={() => {
             void usersQuery.refetch().catch(console.error);
-            void invitesQuery.refetch().catch(console.error);
           }}
           aria-label="refresh"
         >
@@ -395,11 +287,9 @@ function AdminContent() {
         </Button>
       </div>
 
-      {(usersQuery.isError || invitesQuery.isError) && (
+      {usersQuery.isError && (
         <div className="mb-3 rounded-lg bg-muted px-3.5 py-3 text-sm leading-snug text-destructive">
-          {usersQuery.isError
-            ? usersQuery.error.message || "Failed to load users."
-            : invitesQuery.error?.message || "Failed to load invite codes."}
+          {usersQuery.error.message || "Failed to load users."}
         </div>
       )}
 
@@ -439,8 +329,6 @@ function AdminContent() {
           ))}
         </div>
       )}
-
-      <InvitesCard invites={invites} />
 
       <h4 className="mt-5.5 mb-2 px-1 text-sm font-normal tracking-tight text-foreground/60">
         Users

@@ -6,7 +6,8 @@ import (
 	"encoding/json/v2"
 	"io"
 	"net/http"
-	"reflect"
+	"net/http/httptest"
+
 	"slices"
 	"strings"
 	"testing"
@@ -455,9 +456,9 @@ func TestMCPBearerChallenges(t *testing.T) {
 	listTools := map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": map[string]any{"_meta": meta}}
 	sign := func(scope string, expiry *jwt.NumericDate) string {
 		t.Helper()
-		token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-			"sub": "u1", "iss": testOrigin, "aud": testOrigin + "/mcp", "scope": scope, "exp": expiry,
-		}).SignedString(e.sess.Secret)
+		token, err := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+			"sub": "sub1", "iss": "https://auth.aranlucas.workers.dev/api/auth", "aud": testOrigin + "/mcp", "scope": scope, "exp": expiry,
+		}).SignedString(e.signer)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -537,7 +538,7 @@ func TestOAuthMetadata(t *testing.T) {
 				t.Fatal(err)
 			}
 			if resp.StatusCode != http.StatusOK || prm.Resource != testOrigin+"/mcp" ||
-				!slices.Equal(prm.Issuers, []string{testOrigin}) || !slices.Equal(prm.Scopes, []string{"workset"}) {
+				!slices.Equal(prm.Issuers, []string{"https://auth.aranlucas.workers.dev/api/auth"}) || !slices.Equal(prm.Scopes, []string{"workset"}) {
 				t.Fatalf("metadata = %d %+v", resp.StatusCode, prm)
 			}
 		})
@@ -548,19 +549,43 @@ func TestOAuthMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = resp2.Body.Close() }()
-	var as map[string]any
-	if err := json.UnmarshalRead(resp2.Body, &as); err != nil {
-		t.Fatal(err)
+	if resp2.StatusCode != 404 {
+		t.Fatal("local authorization server still advertised")
 	}
-	if as["authorization_endpoint"] != testOrigin+"/oauth/authorize" {
-		t.Fatalf("authorize = %v", as["authorization_endpoint"])
+}
+
+func TestMCPBrowserCORS(t *testing.T) {
+	router := Router(&Server{})
+	request := func(method string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "/mcp", nil)
+		req.Header.Set("Origin", "https://assistant.example")
+		if method == "OPTIONS" {
+			req.Header.Set("Access-Control-Request-Method", "POST")
+			req.Header.Set("Access-Control-Request-Headers", "authorization,content-type,mcp-protocol-version,mcp-session-id,last-event-id,mcp-method,mcp-name,mcp-param-id")
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Header().Get("Access-Control-Allow-Origin") != "*" || w.Header().Get("Access-Control-Allow-Credentials") != "" {
+			t.Errorf("%s: expected CORS without credentials", method)
+		}
+		return w
 	}
-	if as["registration_endpoint"] != testOrigin+"/oauth/register" {
-		t.Fatalf("register = %v", as["registration_endpoint"])
+	preflight := request("OPTIONS")
+	if preflight.Code != 204 {
+		t.Fatalf("preflight status %d", preflight.Code)
 	}
-	if resp2.StatusCode != http.StatusOK || as["issuer"] != testOrigin || as["token_endpoint"] != testOrigin+"/oauth/token" ||
-		!reflect.DeepEqual(as["grant_types_supported"], []any{"authorization_code", "refresh_token"}) ||
-		!reflect.DeepEqual(as["code_challenge_methods_supported"], []any{"S256"}) {
-		t.Fatalf("authorization metadata = %d %v", resp2.StatusCode, as)
+	for _, header := range []string{"Authorization", "Content-Type", "MCP-Protocol-Version", "MCP-Session-Id", "Last-Event-ID", "MCP-Method", "MCP-Name", "Mcp-Param-Id"} {
+		if !strings.Contains(preflight.Header().Get("Access-Control-Allow-Headers"), header) {
+			t.Errorf("missing allowed header %s", header)
+		}
+	}
+	for _, method := range []string{"GET", "POST", "DELETE"} {
+		if !strings.Contains(preflight.Header().Get("Access-Control-Allow-Methods"), method) {
+			t.Errorf("missing method %s", method)
+		}
+		w := request(method)
+		if w.Code != 401 || w.Header().Get("WWW-Authenticate") == "" || !strings.Contains(w.Header().Get("Access-Control-Expose-Headers"), "WWW-Authenticate") {
+			t.Errorf("%s: expected exposed bearer challenge, got %d %v", method, w.Code, w.Header())
+		}
 	}
 }

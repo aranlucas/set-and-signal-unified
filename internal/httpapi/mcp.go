@@ -31,11 +31,11 @@ func mcpVersion() string {
 	return "dev"
 }
 
-func (s *Server) verifyMCPToken(_ context.Context, secret string, _ *http.Request) (*mcpauth.TokenInfo, error) {
+func (s *Server) verifyMCPToken(ctx context.Context, secret string, _ *http.Request) (*mcpauth.TokenInfo, error) {
 	if s.OAuth == nil {
 		return nil, mcpauth.ErrInvalidToken
 	}
-	return s.OAuth.VerifyBearer(secret)
+	return s.OAuth.MCPToken(ctx, secret)
 }
 
 type MCPEmptyInput struct{}
@@ -532,4 +532,30 @@ func (s *Server) mcpHandler() http.Handler {
 func (s *Server) mcpServer() *mcp.Server {
 	s.mcpOnce.Do(func() { s.mcpSrv = s.buildMCPServer() })
 	return s.mcpSrv
+}
+
+// Browser MCP clients use bearer tokens without cookies and need to read challenges.
+func mcpCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Access-Control-Allow-Origin", "*")
+		h.Set("Access-Control-Expose-Headers", "WWW-Authenticate, MCP-Session-Id, MCP-Protocol-Version")
+		if r.Method == http.MethodOptions {
+			h.Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+			h.Add("Vary", "Access-Control-Request-Headers")
+			var allowed strings.Builder
+			allowed.WriteString("Authorization, Content-Type, Accept, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID, MCP-Method, MCP-Name")
+			// The SDK derives parameter header names from individual tool schemas.
+			for name := range strings.SplitSeq(r.Header.Get("Access-Control-Request-Headers"), ",") {
+				name = http.CanonicalHeaderKey(strings.TrimSpace(name))
+				if strings.HasPrefix(name, "Mcp-Param-") {
+					allowed.WriteString(", " + name)
+				}
+			}
+			h.Set("Access-Control-Allow-Headers", allowed.String())
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

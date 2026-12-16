@@ -9,14 +9,24 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
     slug: config.slug ?? "fivefold-5x5",
   };
 
-  if (process.env.FITNESS_QA !== "1") {
-    return base;
-  }
+  const qa = process.env.FITNESS_QA === "1";
+  const scheme = qa ? "setandsignalqa" : "fivefold";
 
   return {
     ...base,
-    name: "Set & Signal QA",
-    scheme: "setandsignalqa",
-    android: { ...base.android, package: "app.fivefold.lifts.qa" },
+    name: qa ? "Set & Signal QA" : base.name,
+    scheme,
+    android: {
+      ...base.android,
+      package: qa ? "app.fivefold.lifts.qa" : "app.fivefold.lifts",
+      intentFilters: [
+        ...(base.android?.intentFilters ?? []),
+        {
+          action: "VIEW",
+          category: ["BROWSABLE", "DEFAULT"],
+          data: [{ scheme, host: "auth", path: "/oauth" }],
+        },
+      ],
+    },
   };
 }

@@ -70,14 +70,3 @@ type adminUserSummary struct {
 	HasPush     bool           `json:"hasPush"`
 	Live        *liveResponse  `json:"live"`
 }
-
-type inviteResponse struct {
-	Code       string  `json:"code"`
-	Note       string  `json:"note"`
-	CreatedBy  string  `json:"createdBy"`
-	Created    string  `json:"created"`
-	UsedBy     string  `json:"usedBy"`
-	UsedAt     string  `json:"usedAt"`
-	Revoked    bool    `json:"revoked"`
-	UsedByName *string `json:"usedByName"`
-}

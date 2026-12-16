@@ -6,7 +6,6 @@ export default {
   "account.apiTokens.revoke": "Revoke",
   "account.apiTokens.title": "API tokens",
   "account.browserDoesnTSupportPasskeys": "Bu tarayıcı geçiş anahtarlarını desteklemiyor — yine de Set & Signal’i bu cihazda yerel olarak kullanabilirsin.",
-  "account.configureOidc": "",
   "account.continueWithoutAccount": "Hesapsız devam et",
   "account.createNewProfile": "Yeni profil oluştur",
   "account.createPasskey": "Geçiş anahtarı oluştur",

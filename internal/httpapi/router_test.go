@@ -1,14 +1,12 @@
 package httpapi
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/binary"
+	"crypto/rsa"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"github.com/go-jose/go-jose/v4"
+	"github.com/golang-jwt/jwt/v5"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/aranlucas/set-and-signal-unified/internal/ai"
 	"github.com/aranlucas/set-and-signal-unified/internal/auth"
@@ -27,11 +26,11 @@ import (
 )
 
 const (
-	testRPID   = "localhost"
 	testOrigin = "http://localhost:8080"
 )
 
 type testEnv struct {
+	signer *rsa.PrivateKey
 	t      *testing.T
 	url    string
 	st     *store.Store
@@ -44,7 +43,7 @@ type testEnv struct {
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 	return newTestEnvCfg(t, config.Config{
-		Port: "0", RPID: testRPID, Origin: testOrigin, PublicURL: testOrigin, RPName: "Set & Signal", SessionDays: 90,
+		Port: "0", Origin: testOrigin, PublicURL: testOrigin, RPName: "Set & Signal", SessionDays: 90,
 	})
 }
 
@@ -66,10 +65,6 @@ func newTestEnvCfg(t *testing.T, cfg config.Config) *testEnv {
 	if err != nil {
 		t.Fatalf("sessions: %v", err)
 	}
-	wa, err := auth.New(st, cfg)
-	if err != nil {
-		t.Fatalf("webauthn: %v", err)
-	}
 
 	e := &testEnv{t: t, st: st, sess: sess}
 	pres := presence.New()
@@ -77,9 +72,22 @@ func newTestEnvCfg(t *testing.T, cfg config.Config) *testEnv {
 	if err != nil {
 		t.Fatalf("push: %v", err)
 	}
-	oauthSrv := oauth.New(cfg, st, sess)
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.signer = key
+	keys, err := (&jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Algorithm: "RS256"}).MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	jwks := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(append(append([]byte(`{"keys":[`), keys...), ']', '}'))
+	}))
+	t.Cleanup(jwks.Close)
+	oauthSrv := oauth.NewWithJWKS(cfg, st, sess, jwks.URL)
 	e.srv = &Server{
-		Cfg: cfg, ST: st, Sess: sess, WA: wa, Push: psh, Presence: pres,
+		Cfg: cfg, ST: st, Sess: sess, Push: psh, Presence: pres,
 		OAuth: oauthSrv,
 	}
 	ts := httptest.NewTestServer(t, Router(e.srv))
@@ -89,7 +97,12 @@ func newTestEnvCfg(t *testing.T, cfg config.Config) *testEnv {
 	if err := st.CreateUser(store.User{ID: "u1", Name: "Alice"}); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
-	tok, err := oauthSrv.IssueAccessToken("u1")
+	if _, err := st.DB.Exec("INSERT INTO oidc_identities(provider,subject,user_id,created) VALUES ('shared','sub1','u1','')"); err != nil {
+		t.Fatal(err)
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"iss": oauth.Issuer, "aud": cfg.PublicURL + "/mcp", "exp": time.Now().Add(time.Hour).Unix(), "scope": "workset", "sub": "sub1"})
+	token.Header["kid"] = "test"
+	tok, err := token.SignedString(key)
 	if err != nil {
 		t.Fatalf("seed oauth token: %v", err)
 	}
@@ -192,7 +205,7 @@ func TestRouteContract(t *testing.T) {
 		{
 			"config is public", "GET", "/api/config", "", "", 200, "",
 			func(t *testing.T, _ *http.Response, b map[string]any) {
-				if b["invite_only"] != false {
+				if b["invite_only"] != nil {
 					t.Fatalf("config body = %v", b)
 				}
 			},
@@ -232,9 +245,6 @@ func TestRouteContract(t *testing.T) {
 
 		// auth flows
 		{"logout-all unauthenticated", "POST", "/api/logout/all", "", "", 401, "not signed in", nil},
-		{"register/options without name", "POST", "/api/register/options", `{}`, "", 400, "name required", nil},
-		{"register/verify with stale cid", "POST", "/api/register/verify", `{"cid":"bogus"}`, "", 400, "challenge expired — try again", nil},
-		{"login/verify with stale cid", "POST", "/api/login/verify", `{"cid":"bogus"}`, "", 400, "challenge expired — try again", nil},
 	}
 
 	for _, tc := range cases {
@@ -291,324 +301,6 @@ func TestLogoutAllInvalidatesEveryCookie(t *testing.T) {
 	}
 }
 
-// ---------- software authenticator ----------
-//
-// Minimal CTAP2-style ES256 authenticator producing real registration and
-// assertion responses, driven end-to-end through the HTTP routes (mirrors
-// internal/auth's test double).
-
-const (
-	flagUserPresent            = 0x01
-	flagUserVerified           = 0x04
-	flagAttestedCredentialData = 0x40
-)
-
-func cborByteString(b []byte) []byte {
-	if len(b) >= 256 {
-		panic("test helper: long byte strings not needed")
-	}
-	if len(b) < 24 {
-		return append([]byte{0x40 | byte(len(b))}, b...)
-	}
-	return append([]byte{0x58, byte(len(b))}, b...)
-}
-
-func cborTextString(s string) []byte {
-	b := []byte(s)
-	if len(b) >= 24 {
-		panic("test helper: long text keys not needed")
-	}
-	return append([]byte{0x60 | byte(len(b))}, b...)
-}
-
-func b64u(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
-
-type softAuthn struct {
-	priv           *ecdsa.PrivateKey
-	publicKeyBytes []byte
-	credID         []byte
-	signCount      uint32
-}
-
-func newSoftAuthn(t *testing.T) *softAuthn {
-	t.Helper()
-	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatalf("generate authenticator key: %v", err)
-	}
-	publicKeyBytes, err := priv.PublicKey.Bytes()
-	if err != nil {
-		t.Fatalf("encode authenticator key: %v", err)
-	}
-	credID := make([]byte, 32)
-	if _, err := rand.Read(credID); err != nil {
-		t.Fatalf("generate credential id: %v", err)
-	}
-	return &softAuthn{priv: priv, publicKeyBytes: publicKeyBytes, credID: credID}
-}
-
-// coseKey serializes the EC2 (-7 / P-256) COSE_Key with canonical CBOR.
-func (a *softAuthn) coseKey() []byte {
-	encoded := a.publicKeyBytes
-	x, y := encoded[1:33], encoded[33:]
-
-	out := []byte{0xA5}           // map(5)
-	out = append(out, 0x01, 0x02) // 1: 2 (EC2)
-	out = append(out, 0x03, 0x26) // 3: -7 (ES256)
-	out = append(out, 0x20, 0x01) // -1: 1 (P-256)
-	out = append(out, 0x21)       // -2: x
-	out = append(out, cborByteString(x)...)
-	out = append(out, 0x22) // -3: y
-	out = append(out, cborByteString(y)...)
-	return out
-}
-
-func (a *softAuthn) authData(flags byte, attested bool) []byte {
-	rpIDHash := sha256.Sum256([]byte(testRPID))
-	out := append([]byte{}, rpIDHash[:]...)
-	out = append(out, flags)
-	var ctr [4]byte
-	binary.BigEndian.PutUint32(ctr[:], a.signCount)
-	out = append(out, ctr[:]...)
-
-	if attested {
-		out = append(out, make([]byte, 16)...) // zero AAGUID
-		var l [2]byte
-		binary.BigEndian.PutUint16(l[:], uint16(len(a.credID)))
-		out = append(out, l[:]...)
-		out = append(out, a.credID...)
-		out = append(out, a.coseKey()...)
-	}
-	return out
-}
-
-func (a *softAuthn) clientData(typ, challenge string) []byte {
-	b, _ := json.Marshal(struct {
-		Type        string `json:"type"`
-		Challenge   string `json:"challenge"`
-		Origin      string `json:"origin"`
-		CrossOrigin bool   `json:"crossOrigin"`
-	}{Type: typ, Challenge: challenge, Origin: testOrigin})
-	return b
-}
-
-func (a *softAuthn) attestationObject(authData []byte) []byte {
-	out := []byte{0xA3} // map(3)
-	out = append(out, cborTextString("fmt")...)
-	out = append(out, cborTextString("none")...)
-	out = append(out, cborTextString("attStmt")...)
-	out = append(out, 0xA0) // empty attStmt map
-	out = append(out, cborTextString("authData")...)
-	out = append(out, cborByteString(authData)...)
-	return out
-}
-
-func (a *softAuthn) registrationResponse(t *testing.T, challenge string) jsontext.Value {
-	t.Helper()
-	cd := a.clientData("webauthn.create", challenge)
-	ad := a.authData(flagUserPresent|flagUserVerified|flagAttestedCredentialData, true)
-	raw, err := json.Marshal(map[string]any{
-		"id":    b64u(a.credID),
-		"rawId": b64u(a.credID),
-		"type":  "public-key",
-		"response": map[string]any{
-			"clientDataJSON":    b64u(cd),
-			"attestationObject": b64u(a.attestationObject(ad)),
-			"transports":        []string{"internal"},
-		},
-		"clientExtensionResults": map[string]any{},
-	})
-	if err != nil {
-		t.Fatalf("marshal registration response: %v", err)
-	}
-	return raw
-}
-
-func (a *softAuthn) assertionResponse(t *testing.T, challenge string, userHandle []byte) jsontext.Value {
-	t.Helper()
-	a.signCount++
-
-	cd := a.clientData("webauthn.get", challenge)
-	cdHash := sha256.Sum256(cd)
-	ad := a.authData(flagUserPresent|flagUserVerified, false)
-	sigInput := append(append([]byte{}, ad...), cdHash[:]...)
-	digest := sha256.Sum256(sigInput)
-	sig, err := ecdsa.SignASN1(rand.Reader, a.priv, digest[:])
-	if err != nil {
-		t.Fatalf("sign assertion: %v", err)
-	}
-	raw, err := json.Marshal(map[string]any{
-		"id":    b64u(a.credID),
-		"rawId": b64u(a.credID),
-		"type":  "public-key",
-		"response": map[string]any{
-			"clientDataJSON":    b64u(cd),
-			"authenticatorData": b64u(ad),
-			"signature":         b64u(sig),
-			"userHandle":        b64u(userHandle),
-		},
-		"clientExtensionResults": map[string]any{},
-	})
-	if err != nil {
-		t.Fatalf("marshal assertion response: %v", err)
-	}
-	return raw
-}
-
-// ---------- full ceremonies through the HTTP routes ----------
-
-// optionsChallenge pulls the b64url challenge out of decoded options JSON
-// ({publicKey:{challenge:...}}).
-func optionsChallenge(t *testing.T, body map[string]any) (cid, challenge string) {
-	t.Helper()
-	cid, _ = body["cid"].(string)
-	opts, _ := body["options"].(map[string]any)
-	pk, _ := opts["publicKey"].(map[string]any)
-	challenge, _ = pk["challenge"].(string)
-	if cid == "" || challenge == "" {
-		t.Fatalf("bad options body: %v", body)
-	}
-	return cid, challenge
-}
-
-func TestRegisterOverHTTPSetsSessionCookie(t *testing.T) {
-	e := newTestEnv(t)
-	authn := newSoftAuthn(t)
-
-	_, optsBody := e.do("POST", "/api/register/options", `{"name":"  Bob  "}`, "")
-	cid, challenge := optionsChallenge(t, optsBody)
-
-	resp, body := e.do("POST", "/api/register/verify",
-		`{"cid":"`+cid+`","credential":`+string(authn.registrationResponse(t, challenge))+`}`, "")
-	if resp.StatusCode != 200 {
-		t.Fatalf("register/verify = %d %v", resp.StatusCode, body)
-	}
-	user, _ := body["user"].(map[string]any)
-	if user["name"] != "Bob" || user["admin"] != false || user["id"] == "" {
-		t.Fatalf("registered user payload = %v", body)
-	}
-
-	sc := resp.Header.Get("Set-Cookie")
-	for _, want := range []string{"Path=/", "HttpOnly", "SameSite=Lax", "Max-Age="} {
-		if !strings.Contains(sc, want) {
-			t.Fatalf("Set-Cookie %q missing %q", sc, want)
-		}
-	}
-	if strings.HasPrefix(e.srv.Cfg.Origin, "https:") && strings.Contains(sc, "Secure") {
-		t.Fatalf("Secure on http origin: %q", sc)
-	}
-
-	// The freshly minted cookie identifies the new user immediately.
-	sid := sc[strings.Index(sc, "gymsid=")+len("gymsid="):]
-	if i := strings.Index(sid, ";"); i >= 0 {
-		sid = sid[:i]
-	}
-	meResp := httptest.NewRequest("GET", "/api/me", nil)
-	meResp.Header.Set("Cookie", "gymsid="+sid)
-	w := httptest.NewRecorder()
-	Router(e.srv).ServeHTTP(w, meResp)
-	if w.Code != 200 {
-		t.Fatalf("me with fresh cookie = %d %s", w.Code, w.Body.String())
-	}
-	var me map[string]any
-	_ = json.Unmarshal(w.Body.Bytes(), &me)
-	if u, _ := me["user"].(map[string]any); u["name"] != "Bob" {
-		t.Fatalf("me body = %v", me)
-	}
-
-	// Health reflects the second account.
-	_, h := e.do("GET", "/api/health", "", "")
-	if h["users"] != float64(2) {
-		t.Fatalf("users after register = %v", h)
-	}
-}
-
-func TestLoginOverHTTPMintsSessionCookie(t *testing.T) {
-	e := newTestEnv(t)
-	authn := newSoftAuthn(t)
-
-	// Register through the routes first.
-	_, optsBody := e.do("POST", "/api/register/options", `{"name":"Cara"}`, "")
-	regCid, regChallenge := optionsChallenge(t, optsBody)
-	resp, body := e.do("POST", "/api/register/verify",
-		`{"cid":"`+regCid+`","credential":`+string(authn.registrationResponse(t, regChallenge))+`}`, "")
-	if resp.StatusCode != 200 {
-		t.Fatalf("register = %d %v", resp.StatusCode, body)
-	}
-	uid, _ := body["user"].(map[string]any)
-	userID, _ := uid["id"].(string)
-
-	_, loginOpts := e.do("POST", "/api/login/options", ``, "")
-	lcid, lchallenge := optionsChallenge(t, loginOpts)
-
-	resp, body = e.do("POST", "/api/login/verify",
-		`{"cid":"`+lcid+`","credential":`+string(authn.assertionResponse(t, lchallenge, []byte(userID)))+`}`, "")
-	if resp.StatusCode != 200 {
-		t.Fatalf("login/verify = %d %v", resp.StatusCode, body)
-	}
-	user, _ := body["user"].(map[string]any)
-	if user["id"] != userID || user["name"] != "Cara" {
-		t.Fatalf("login payload = %v", body)
-	}
-	if !strings.Contains(resp.Header.Get("Set-Cookie"), "gymsid=") {
-		t.Fatalf("login Set-Cookie = %q", resp.Header.Get("Set-Cookie"))
-	}
-
-	// Unknown passkey maps to the upstream 404.
-	authn2 := newSoftAuthn(t)
-	_, loginOpts2 := e.do("POST", "/api/login/options", ``, "")
-	c2, ch2 := optionsChallenge(t, loginOpts2)
-	_, lv2 := e.do("POST", "/api/login/verify",
-		`{"cid":"`+c2+`","credential":`+string(authn2.assertionResponse(t, ch2, []byte(userID)))+`}`, "")
-	if errOf(lv2) != "unknown passkey — create a profile first" {
-		t.Fatalf("unknown passkey body = %v", lv2)
-	}
-}
-
-// Upstream reserves 'verification failed:' for WebAuthn protocol failures;
-// unexpected faults after (or around) verification are 500 "server error".
-func TestVerifyErrorClassification(t *testing.T) {
-	e := newTestEnv(t)
-	authn := newSoftAuthn(t)
-
-	// A garbage credential payload is a client verification failure → 400.
-	_, optsBody := e.do("POST", "/api/register/options", `{"name":"Dana"}`, "")
-	cid, _ := optionsChallenge(t, optsBody)
-	resp, body := e.do("POST", "/api/register/verify",
-		`{"cid":"`+cid+`","credential":{"id":"x","rawId":"x","type":"public-key","response":{}}}`, "")
-	if resp.StatusCode != 400 || !strings.HasPrefix(errOf(body), "verification failed: ") {
-		t.Fatalf("bad payload = %d %v, want 400 verification failed", resp.StatusCode, body)
-	}
-
-	// Complete the registration for real, then corrupt the stored key so
-	// login/verify hits a fault after loading the credential.
-	_, optsBody = e.do("POST", "/api/register/options", `{"name":"Dana"}`, "")
-	regCid, regChallenge := optionsChallenge(t, optsBody)
-	resp, body = e.do("POST", "/api/register/verify",
-		`{"cid":"`+regCid+`","credential":`+string(authn.registrationResponse(t, regChallenge))+`}`, "")
-	if resp.StatusCode != 200 {
-		t.Fatalf("register = %d %v", resp.StatusCode, body)
-	}
-	uid, _ := body["user"].(map[string]any)
-	userID, _ := uid["id"].(string)
-	// Corrupt the stored public key: the assertion passes discovery but the
-	// key decode fails after the credential load — a server-side fault that
-	// is NOT a client verification error.
-	if _, err := e.st.DB.Exec(`UPDATE credentials SET public_key = '!!!' WHERE user_id = ?`, userID); err != nil {
-		t.Fatal(err)
-	}
-
-	_, loginOpts := e.do("POST", "/api/login/options", ``, "")
-	lcid, lchallenge := optionsChallenge(t, loginOpts)
-	resp, body = e.do("POST", "/api/login/verify",
-		`{"cid":"`+lcid+`","credential":`+string(authn.assertionResponse(t, lchallenge, []byte(userID)))+`}`, "")
-	if resp.StatusCode != 500 || errOf(body) != "server error" {
-		t.Fatalf("corrupted key = %d %v, want 500 server error", resp.StatusCode, body)
-	}
-}
-
-// ---------- task 11: activity, push and admin surface ----------
-
 func TestRouteContractAdminActivityPush(t *testing.T) {
 	e := newTestEnv(t)
 
@@ -618,7 +310,7 @@ func TestRouteContractAdminActivityPush(t *testing.T) {
 		body, auth   string
 		status       int
 		err          string
-		asAdmin      bool // flip ADMIN_UIDS on before the request
+		asAdmin      bool // flip ADMIN_SUBS on before the request
 	}{
 		{"push public-key is public", "GET", "/api/push/public-key", "", "", 200, "", false},
 		{"activity rejects bearer (cookie-only)", "POST", "/api/activity", `{"active":true}`, "bearer", 401, "not signed in", false},
@@ -635,14 +327,11 @@ func TestRouteContractAdminActivityPush(t *testing.T) {
 		{"admin users forbidden for non-admin session", "GET", "/api/admin/users", "", "cookie", 403, "forbidden", false},
 		{"admin user drill-down unauthenticated", "GET", "/api/admin/user?id=u1", "", "", 401, "not signed in", false},
 		{"admin disable unauthenticated", "POST", "/api/admin/user/disable", `{"id":"u1"}`, "", 401, "not signed in", false},
-		{"admin invites unauthenticated", "GET", "/api/admin/invites", "", "", 401, "not signed in", false},
-		{"admin invites/new rejects bearer", "POST", "/api/admin/invites/new", `{}`, "bearer", 401, "not signed in", false},
-		{"admin invites/revoke unknown code", "POST", "/api/admin/invites/revoke", `{"code":"DEADBEEFDEADBEEF"}`, "admin", 404, "no such code", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.asAdmin {
-				e.srv.Cfg.AdminUIDs = []string{"u1"}
+				e.srv.Cfg.AdminSubs = []string{"sub1"}
 			}
 			resp, body := e.do(tc.method, tc.path, tc.body, tc.auth)
 			if resp.StatusCode != tc.status {
@@ -666,7 +355,7 @@ func TestAdminUsersRowsAndDrillDown(t *testing.T) {
 	if err := e.st.UpsertPushSub(store.PushSub{Endpoint: "https://push.example/1", UserID: "u1", P256DH: "p", Auth: "a", Created: "2026-08-23T00:00:00Z"}); err != nil {
 		t.Fatal(err)
 	}
-	e.srv.Cfg.AdminUIDs = []string{"u1"}
+	e.srv.Cfg.AdminSubs = []string{"sub1"}
 
 	resp, body := e.do("GET", "/api/admin/users", "", "admin")
 	if resp.StatusCode != 200 {
@@ -683,7 +372,7 @@ func TestAdminUsersRowsAndDrillDown(t *testing.T) {
 		row["disabled"] != false || row["admin"] != true || row["invitedBy"] != nil {
 		t.Fatalf("admin row = %v", row)
 	}
-	if body["invite_only"] != false || body["now"] == nil {
+	if body["invite_only"] != nil || body["now"] == nil {
 		t.Fatalf("envelope = %v", body)
 	}
 
@@ -720,10 +409,13 @@ func TestAdminUsersRowsAndDrillDown(t *testing.T) {
 
 func TestAdminDisable(t *testing.T) {
 	e := newTestEnv(t)
-	if err := e.st.CreateUser(store.User{ID: "boss", Name: "Boss", Admin: true}); err != nil {
+	if err := e.st.CreateUser(store.User{ID: "boss", Name: "Boss"}); err != nil {
 		t.Fatal(err)
 	}
-	e.srv.Cfg.AdminUIDs = []string{"u1"}
+	if _, err := e.st.DB.Exec("INSERT INTO oidc_identities(provider,subject,user_id,created) VALUES ('shared','boss-sub','boss','')"); err != nil {
+		t.Fatal(err)
+	}
+	e.srv.Cfg.AdminSubs = []string{"sub1", "boss-sub"}
 
 	// Admin cannot disable an admin.
 	if resp, b := e.do("POST", "/api/admin/user/disable", `{"id":"boss"}`, "admin"); resp.StatusCode != 400 || errOf(b) != "cannot disable an admin" {
@@ -758,70 +450,9 @@ func TestAdminDisable(t *testing.T) {
 	}
 }
 
-func TestInviteLifecycle(t *testing.T) {
-	e := newTestEnv(t)
-	e.srv.Cfg.AdminUIDs = []string{"u1"}
-	e.srv.Cfg.InviteOnly = true
-
-	_, created := e.do("POST", "/api/admin/invites/new", `{"note":" for greg "}`, "admin")
-	inv := created["invite"].(map[string]any)
-	code, _ := inv["code"].(string)
-	if len(code) != 16 || inv["note"] != " for greg " || inv["createdBy"] != "u1" { // upstream keeps String(note).slice(0,60) untrimmed
-		t.Fatalf("invite = %v", inv)
-	}
-	// Codes are unique: a second mint differs.
-	_, again := e.do("POST", "/api/admin/invites/new", `{}`, "admin")
-	if again["invite"].(map[string]any)["code"] == code {
-		t.Fatal("duplicate invite code")
-	}
-
-	_, list := e.do("GET", "/api/admin/invites", "", "admin")
-	if list["invite_only"] != true {
-		t.Fatalf("invite_only = %v", list["invite_only"])
-	}
-	invites := list["invites"].([]any)
-	if len(invites) != 2 {
-		t.Fatalf("invites list = %v", invites)
-	}
-
-	// An unused code revokes cleanly…
-	if resp, b := e.do("POST", "/api/admin/invites/revoke", `{"code":"`+strings.ToLower(code)+`"}`, "admin"); resp.StatusCode != 200 || b["ok"] != true {
-		t.Fatalf("revoke (case-insensitive) = %d %v", resp.StatusCode, b)
-	}
-	// …but a used one refuses forever.
-	if err := e.st.UpsertInvite(store.Invite{Code: "USEDMARKER1234567", UsedBy: "u1", UsedAt: "2026-08-23T00:00:00Z"}); err != nil {
-		t.Fatal(err)
-	}
-	if resp, b := e.do("POST", "/api/admin/invites/revoke", `{"code":"usedmarker1234567"}`, "admin"); resp.StatusCode != 400 || errOf(b) != "already used — cannot revoke" {
-		t.Fatalf("revoke used = %d %v", resp.StatusCode, b)
-	}
-
-	// usedByName resolves even when the redeemer is disabled (upstream's
-	// db.users.find sees disabled users too).
-	if err := e.st.CreateUser(store.User{ID: "u5", Name: "Nina"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.st.SetDisabled("u5", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.st.UpsertInvite(store.Invite{Code: "DISABLEDUSER12345", UsedBy: "u5"}); err != nil {
-		t.Fatal(err)
-	}
-	_, list = e.do("GET", "/api/admin/invites", "", "admin")
-	for _, inv := range list["invites"].([]any) {
-		m := inv.(map[string]any)
-		if m["code"] == code {
-			t.Fatalf("revoked invite still listed: %v", m)
-		}
-		if m["code"] == "DISABLEDUSER12345" && m["usedByName"] != "Nina" {
-			t.Fatalf("disabled redeemer name not resolved: %v", m)
-		}
-	}
-}
-
 func TestActivityHeartbeat(t *testing.T) {
 	e := newTestEnv(t)
-	e.srv.Cfg.AdminUIDs = []string{"u1"}
+	e.srv.Cfg.AdminSubs = []string{"sub1"}
 
 	resp, body := e.do("POST", "/api/activity",
 		`{"active":true,"name":" Squat ","exIdx":1,"exTotal":5,"setsDone":2,"setsTotal":15,"startedAt":1724430000000}`,
@@ -1066,5 +697,99 @@ func TestAINextWorkoutWithStub(t *testing.T) {
 	}
 	if got := called.Load() - before; got != 0 {
 		t.Fatalf("provider was called for oversized digest (%d times)", got)
+	}
+}
+
+func TestLegacyAdminDenied(t *testing.T) {
+	e := newTestEnv(t)
+	if _, err := e.st.DB.Exec("UPDATE users SET admin=1 WHERE id='u1'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, subs := range [][]string{nil, {"unrelated"}} {
+		e.srv.Cfg.AdminSubs = subs
+		if resp, _ := e.do("GET", "/api/admin/users", "", "cookie"); resp.StatusCode != 403 {
+			t.Errorf("ADMIN_SUBS=%v: got %d, want 403", subs, resp.StatusCode)
+		}
+	}
+}
+
+func TestInviteRoutesRemoved(t *testing.T) {
+	e := newTestEnv(t)
+	e.srv.Cfg.AdminSubs = []string{"sub1"}
+	for suffix, method := range map[string]string{"": "GET", "/new": "POST", "/revoke": "POST"} {
+		if resp, _ := e.do(method, "/api/admin/invites"+suffix, "", "admin"); resp.StatusCode != 404 {
+			t.Errorf("%s: got %d, want 404", suffix, resp.StatusCode)
+		}
+	}
+}
+
+// A browser session must never select the account for an Android request.
+func TestNativeBearerIdentity(t *testing.T) {
+	e := newTestEnv(t)
+	if err := e.st.CreateUser(store.User{ID: "u2", Name: "Bob"}); err != nil {
+		t.Fatal(err)
+	}
+	cookie := e.cookieVal("u2")
+	router := Router(e.srv)
+	request := func(method, path, token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader("{}"))
+		req.AddCookie(&http.Cookie{Name: "gymsid", Value: cookie})
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w
+	}
+	for _, tc := range []struct{ path, want string }{
+		{"/api/me", "u2"},
+		{"/api/native/me", "u1"},
+	} {
+		w := request("GET", tc.path, e.bearer)
+		var body userResponse
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &body) != nil || body.User.ID != tc.want {
+			t.Errorf("%s: status %d user %q, want %q", tc.path, w.Code, body.User.ID, tc.want)
+		}
+	}
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/native/me"}, {"POST", "/api/workout/finalize"},
+	} {
+		for _, token := range []string{"", "invalid"} {
+			w := request(tc.method, tc.path, token)
+			if w.Code != 401 || !strings.HasPrefix(w.Header().Get("WWW-Authenticate"), "Bearer") {
+				t.Errorf("%s with token present=%t: expected bearer challenge, got %d", tc.path, token != "", w.Code)
+			}
+		}
+	}
+	// A valid bearer reaches body validation without writing a workout.
+	if w := request("POST", "/api/workout/finalize", e.bearer); w.Code != 400 {
+		t.Errorf("expected invalid workout id, got %d", w.Code)
+	}
+	for _, path := range []string{"/api/convex/token", "/api/garmin/status"} {
+		if w := request("GET", path, "invalid"); w.Code != 401 {
+			t.Errorf("%s fell back to cookie: %d", path, w.Code)
+		}
+	}
+}
+
+// Even a request with no OAuth server configured must fail closed before
+// touching the cookie session or the database.
+func TestNativeBearerChallenge(t *testing.T) {
+	router := Router(&Server{})
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/native/me"}, {"POST", "/api/workout/finalize"},
+	} {
+		for _, header := range []string{"", "Bearer invalid"} {
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			req.AddCookie(&http.Cookie{Name: "gymsid", Value: "ignored"})
+			if header != "" {
+				req.Header.Set("Authorization", header)
+			}
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if w.Code != 401 || !strings.HasPrefix(w.Header().Get("WWW-Authenticate"), "Bearer") {
+				t.Errorf("%s: expected bearer challenge, got %d %v", tc.path, w.Code, w.Header())
+			}
+		}
 	}
 }

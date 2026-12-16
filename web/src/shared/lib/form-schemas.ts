@@ -16,14 +16,6 @@ const positiveNumber = (message: string) =>
 
 const nonEmptyString = (message: string) => v.pipe(v.string(), v.trim(), v.minLength(1, message));
 
-export const createRegistrationFormSchema = (t: Translate, inviteOnly: boolean) =>
-  v.object({
-    name: nonEmptyString(t("account.enterName", "Enter a name")),
-    inviteCode: inviteOnly
-      ? nonEmptyString(t("customExercise.inviteCodeRequired", "An invite code is required"))
-      : v.pipe(v.string(), v.trim()),
-  });
-
 export const createWeightFormSchema = (t: Translate) => {
   const message = t("weight.enterValidWeight", "Enter a valid weight");
 

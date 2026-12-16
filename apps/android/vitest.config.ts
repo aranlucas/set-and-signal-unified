@@ -26,6 +26,7 @@ export default defineConfig({
         "expo-secure-store",
         "expo-web-browser",
         "expo-auth-session",
+        "expo-constants",
         "expo-status-bar",
         "expo-haptics",
         "expo-keep-awake",

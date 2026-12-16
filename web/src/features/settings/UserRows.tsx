@@ -93,7 +93,7 @@ export function UserRows({ requestConfirmation }: UserRowsProps) {
                 )
               : t(
                   "settings.signsProfileOutEveryDevice",
-                  "Signs this profile out on every device, including this one. Your passkeys keep working — sign in with them again anytime.",
+                  "Signs this profile out on every device, including this one.",
                 ),
             confirmLabel: t("settings.signOutEverywhereLabel", "Sign out everywhere"),
             danger: true,

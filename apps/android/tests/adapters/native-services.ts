@@ -1,3 +1,4 @@
+import type { AuthRequestConfig } from "expo-auth-session";
 import { vi } from "vitest";
 import { createSqliteAdapter } from "../support/sqlite";
 import type { DocumentPickerOptions } from "expo-document-picker";
@@ -14,10 +15,12 @@ import type {
 } from "expo-widgets";
 import type { ReactElement } from "react";
 
-const sqliteAdapter = createSqliteAdapter().database;
+let sqliteAdapter: ReturnType<typeof createSqliteAdapter> | undefined;
 
 export function openDatabaseSync(_name: string) {
-  return sqliteAdapter;
+  sqliteAdapter ??= createSqliteAdapter();
+
+  return sqliteAdapter.database;
 }
 
 export interface SnackbarMessage {
@@ -175,4 +178,30 @@ export function deleteItemAsync(_key: string) {
 
 export function openBrowserAsync(_url: string) {
   return Promise.resolve({ type: "dismiss" });
+}
+
+const constants = { expoConfig: { scheme: "fivefold" } };
+
+export default constants;
+
+type RedirectOptions = { scheme: string; path: string };
+
+export function makeRedirectUri({ scheme, path }: RedirectOptions) {
+  return `${scheme}://${path}`;
+}
+
+export const ResponseType = { Code: "code" };
+
+export class AuthRequest {
+  readonly codeVerifier = "fixture-verifier";
+
+  constructor(readonly config: AuthRequestConfig) {}
+
+  makeAuthUrlAsync() {
+    return Promise.resolve("https://provider.example/authorize");
+  }
+
+  promptAsync() {
+    return Promise.resolve({ type: "success", params: { code: "fixture-code" } });
+  }
 }

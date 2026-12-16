@@ -6,7 +6,6 @@ export default {
   "account.apiTokens.revoke": "Revoke",
   "account.apiTokens.title": "API tokens",
   "account.browserDoesnTSupportPasskeys": "이 브라우저는 패스키를 지원하지 않아요 — 그래도 이 기기에서 Set & Signal을 로컬로 사용할 수 있습니다.",
-  "account.configureOidc": "",
   "account.continueWithoutAccount": "계정 없이 계속",
   "account.createNewProfile": "새 프로필 만들기",
   "account.createPasskey": "패스키 만들기",
