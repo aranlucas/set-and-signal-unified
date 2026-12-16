@@ -46,6 +46,8 @@ type Server struct {
 }
 
 type loginPending struct {
+	BrowserNonce        string // hash of the oauth_login_* cookie set in the starting browser
+	ProviderID          string // IdP chosen for this login; its callback must match
 	ClientID            string
 	RedirectURI         string
 	State               string // client's state (returned to client)
@@ -112,6 +114,8 @@ func (s *Server) Mount(r chi.Router) {
 	r.Method(http.MethodPost, "/oauth/consent", http.NewCrossOriginProtection().Handler(http.HandlerFunc(s.consentDecision)))
 	r.Get("/oauth/web/{provider}", s.webLoginStart)
 	r.Get("/oauth/callback/{provider}", s.oidcCallback)
+	// Apple returns name/email scopes only through a cross-site form POST.
+	r.Post("/oauth/callback/{provider}", s.oidcCallback)
 	r.Post("/oauth/token", s.token)
 }
 

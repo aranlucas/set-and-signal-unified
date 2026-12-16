@@ -6,8 +6,19 @@ packages:
   - apps/garmin/codegen
 
 minimumReleaseAge: 0
+overrides:
+  # GHSA-3924-r96c-gp9w: i18next-cli 1.97.0 pins minimatch 11.0.9. Remove once it moves past 11.0.9.
+  "minimatch@>=11.0.6 <11.0.10": "^11.0.13"
+  # @hey-api/json-schema-ref-parser 1.4.4 and @hey-api/shared 0.5.0, the latest releases under
+  # @hey-api/openapi-ts, pin js-yaml 4.2.0, cross-spawn 7.0.6 and semver 7.8.4. Remove these once
+  # they move past the advisories below.
+  # GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh
+  "js-yaml@>=4.0.0 <4.3.2": "^4.3.2"
+  # GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f
+  "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1"
+  # GHSA-rfgr-cjwv-66j6
+  "semver@>=7.0.0 <7.8.6": "^7.8.6"
 trustPolicyExclude:
-  - semver@6.3.1
   - reselect@5.1.1
 allowBuilds:
   "@swc/core": true

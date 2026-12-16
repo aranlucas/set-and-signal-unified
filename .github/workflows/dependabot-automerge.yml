@@ -2,12 +2,21 @@ name: Dependabot auto-merge
 
 on:
   workflow_run:
-    workflows: [CI]
+    # Every workflow that runs on Dependabot PRs. Each completion re-checks the
+    # PR head commit, so the merge happens once the last of them has passed.
+    workflows: [CI, Android and Garmin, Reliability regressions]
     types: [completed]
 
 permissions:
+  actions: write # read workflow runs; dispatch CI on main after merging
+  checks: read
   contents: write
   pull-requests: write
+  statuses: read
+
+concurrency:
+  group: dependabot-automerge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
 
 jobs:
   merge:
@@ -19,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Merge Dependabot PR after CI passes
+      - name: Merge Dependabot PR after every check passes
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -41,4 +50,38 @@ jobs:
             echo "Dependabot PR #$pr changes Railway configuration and requires manual review." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+
+          # Every workflow run, check run and commit status on the head commit has
+          # to finish and pass, not only CI. Workflow runs cover workflows whose
+          # jobs have not reported a check run yet.
+          runs=$(gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" |
+            jq '[.[].workflow_runs[] | {name, status, conclusion}]')
+          checks=$(gh api --paginate --slurp "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" |
+            jq '[.[].check_runs[] | {name, status, conclusion}]')
+          statuses=$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/status" --jq 'if .total_count == 0 then "success" else .state end')
+          pending=$(jq -rn --argjson runs "$runs" --argjson checks "$checks" \
+            '[$runs[], $checks[] | select(.status != "completed") | .name] | unique | join(", ")')
+          failed=$(jq -rn --argjson runs "$runs" --argjson checks "$checks" \
+            '[$runs[], $checks[] | select(.status == "completed" and (.conclusion | IN("success", "neutral", "skipped") | not))
+              | "\(.name) (\(.conclusion))"] | unique | join(", ")')
+          if [ "$(jq -n --argjson checks "$checks" '$checks | length')" -eq 0 ]; then
+            echo "::notice::Leaving Dependabot PR #$pr open. No check runs were found on $HEAD_SHA."
+            exit 0
+          fi
+          if [ -n "$pending" ] || [ "$statuses" = "pending" ]; then
+            echo "Waiting for ${pending:-commit statuses} on $HEAD_SHA. The next workflow to finish checks again."
+            exit 0
+          fi
+          if [ -n "$failed" ] || [ "$statuses" != "success" ]; then
+            echo "::notice::Leaving Dependabot PR #$pr open. Not every check passed: ${failed:-commit status $statuses}."
+            exit 0
+          fi
           gh pr merge "$pr" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+
+          # The merge's push to main came from GITHUB_TOKEN, so it starts no workflow
+          # runs. workflow_dispatch is exempt from that rule; run main's checks.
+          gh workflow run ci.yml --ref main
+          # Keep this path check aligned with the Android and Garmin workflow's trigger.
+          if grep -Eq '^(apps/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/consolidated-apps\.yml$)' <<< "$changed_paths"; then
+            gh workflow run consolidated-apps.yml --ref main
+          fi

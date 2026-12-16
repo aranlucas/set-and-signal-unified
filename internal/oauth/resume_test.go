@@ -38,25 +38,37 @@ func TestPasskeyResumeCompletesBoundPKCEFlowOnceAfterConsent(t *testing.T) {
 	if w.Code != 302 || pendingState == "" {
 		t.Fatalf("no pending authorization: %d %s", w.Code, w.Body.String())
 	}
+	// The authorize response binds the pending login to this browser.
+	binding := w.Result().Cookies()
+	if len(binding) != 1 || binding[0].Name != loginCookieName(pendingState) {
+		t.Fatalf("pending login not bound to the browser: %v", binding)
+	}
 	login := httptest.NewRecorder()
 	s.loginPage(login, httptest.NewRequest("GET", "https://product.example/oauth/login?state="+pendingState, nil))
 	if login.Code != 200 || !strings.Contains(login.Body.String(), "Continue with a passkey") {
 		t.Fatal("passkey-only installation cannot sign in")
 	}
-	attempt := func(authenticated bool) *httptest.ResponseRecorder {
+	attempt := func(authenticated, sameBrowser bool) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", "https://product.example/oauth/resume?state="+pendingState, nil)
 		if authenticated {
 			cookie, _ := sessions.Make(user.ID, user.SV)
 			r.AddCookie(&http.Cookie{Name: "gymsid", Value: cookie})
 		}
+		if sameBrowser {
+			r.AddCookie(binding[0])
+		}
 		w := httptest.NewRecorder()
 		s.resumeSession(w, r)
 		return w
 	}
-	if got := attempt(false); got.Code != 401 {
+	if got := attempt(false, true); got.Code != 401 {
 		t.Fatalf("anonymous resume: %d", got.Code)
 	}
-	resumed := attempt(true)
+	// A signed-in browser that did not start the authorization cannot resume it.
+	if got := attempt(true, false); got.Code != 400 || strings.Contains(got.Header().Get("Location"), "consent") {
+		t.Fatalf("foreign browser resumed the authorization: %d %s", got.Code, got.Header().Get("Location"))
+	}
+	resumed := attempt(true, true)
 	if resumed.Code != 302 || strings.Contains(resumed.Header().Get("Location"), "code=") {
 		t.Fatalf("resume issued a code without approval: %d %s", resumed.Code, resumed.Header().Get("Location"))
 	}
@@ -85,7 +97,7 @@ func TestPasskeyResumeCompletesBoundPKCEFlowOnceAfterConsent(t *testing.T) {
 	if err != nil || code == nil || code.CodeChallenge != challenge || code.UserID != user.ID || code.Exp < time.Now().Unix() {
 		t.Fatalf("unbound PKCE code: %+v %v", code, err)
 	}
-	if got := attempt(true); got.Code != 400 {
+	if got := attempt(true, true); got.Code != 400 {
 		t.Fatalf("replayed pending authorization: %d", got.Code)
 	}
 }
