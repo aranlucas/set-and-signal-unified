@@ -87,7 +87,9 @@ updates:
       - dependency-name: typescript
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # Majors of these track the SDK version.
-      - dependency-name: "@babel/core"
+      # All of @babel/*: Babel 8 presets need @babel/core 8, and React Compiler
+      # 1.0 still targets Babel 7. Revisit when Expo and React Compiler support Babel 8.
+      - dependency-name: "@babel/*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "expo"
         update-types: ["version-update:semver-major"]
