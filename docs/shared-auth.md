@@ -26,11 +26,11 @@ RS256 signature and expiry, the exact resource audience, and the `workset` scope
 ### Android
 
 Wait for the separate sidequest-labs/auth operator form change to land. The current form cannot create this client. Then use **Create client** for a public native client with PKCE, auth method `none`, grants `authorization_code` and `refresh_token`, redirects `fivefold://auth/oauth` (release) and `setandsignalqa://auth/oauth` (QA), no logout URL
-or secret, and scopes `openid workset offline_access`. Grant the resource for the
+or secret, and scopes `workset offline_access`. Grant the resource for the
 chosen environment. Set `EXPO_PUBLIC_SHARED_AUTH_CLIENT_ID` in the Expo build
 environment and `EXPO_PUBLIC_API_URL` to the corresponding browser origin. Rebuild
 and sign in again. The app uses Expo AuthSession for the browser and PKCE and
-Better Auth for token exchange and refresh. Offline data stays on the device.
+Better Auth for token exchange and refresh. Android requests no ID token. The Go API verifies the access token and returns the linked identity at `/api/native/me`. Offline data stays on the device.
 Garmin consent, credentials and its separate resource are unchanged.
 
 ## After merging

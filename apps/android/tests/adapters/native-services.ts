@@ -1,3 +1,4 @@
+import type { AuthRequestConfig } from "expo-auth-session";
 import { vi } from "vitest";
 import { createSqliteAdapter } from "../support/sqlite";
 import type { DocumentPickerOptions } from "expo-document-picker";
@@ -187,4 +188,20 @@ type RedirectOptions = { scheme: string; path: string };
 
 export function makeRedirectUri({ scheme, path }: RedirectOptions) {
   return `${scheme}://${path}`;
+}
+
+export const ResponseType = { Code: "code" };
+
+export class AuthRequest {
+  readonly codeVerifier = "fixture-verifier";
+
+  constructor(readonly config: AuthRequestConfig) {}
+
+  makeAuthUrlAsync() {
+    return Promise.resolve("https://provider.example/authorize");
+  }
+
+  promptAsync() {
+    return Promise.resolve({ type: "success", params: { code: "fixture-code" } });
+  }
 }

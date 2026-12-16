@@ -97,7 +97,8 @@ func Router(s *Server) http.Handler {
 
 	// MCP over streamable HTTP: POST/GET/DELETE are dispatched inside the
 	// SDK handler; bearer-token auth is enforced before it.
-	mcpH := s.mcpHandler()
+	mcpH := mcpCORS(s.mcpHandler())
+	r.Method(http.MethodOptions, "/mcp", mcpH)
 	r.Method(http.MethodPost, "/mcp", mcpH)
 	r.Method(http.MethodGet, "/mcp", mcpH)
 	r.Method(http.MethodDelete, "/mcp", mcpH)

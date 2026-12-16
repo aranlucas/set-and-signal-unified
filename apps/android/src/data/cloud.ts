@@ -340,7 +340,7 @@ export async function signIn(baseInput: string): Promise<void> {
       redirectUri,
       responseType: AuthSession.ResponseType.Code,
       usePKCE: true,
-      scopes: ["openid", "workset", "offline_access"],
+      scopes: ["workset", "offline_access"],
       extraParams: { resource: base + "/mcp" },
     });
 
