@@ -25,7 +25,7 @@ func TestShared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keys, err := (&jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Algorithm: "RS256"}).MarshalJSON()
+	keys, err := (&jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Use: "sig"}).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,8 @@ func TestShared(t *testing.T) {
 	}{
 		{"valid", "scope", "openid workset"},
 		{"wrong audience", "aud", "other"},
-		{"issuer", "iss", "other"},
+		{"issuer", "iss", "https://auth.aranlucas.workers.dev/api/auth/"},
+		{"RS384", "", nil},
 		{"expired", "exp", 1},
 		{"missing expiry", "exp", nil},
 		{"scope", "scope", "workset2"},
@@ -60,7 +61,7 @@ func TestShared(t *testing.T) {
 		{"disabled", "", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			claims := jwt.MapClaims{"iss": Issuer, "aud": "https://example.org/mcp", "exp": time.Now().Add(time.Minute).Unix(), "scope": "workset", "sub": "subject"}
+			claims := jwt.MapClaims{"iss": "https://auth.aranlucas.workers.dev/api/auth", "aud": "https://example.org/mcp", "exp": time.Now().Add(time.Minute).Unix(), "scope": "workset", "sub": "subject"}
 			if tc.field != "" {
 				claims[tc.field] = tc.value
 			}
@@ -73,7 +74,11 @@ func TestShared(t *testing.T) {
 			if tc.name == "signature" {
 				signer = other
 			}
-			tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+			method := jwt.SigningMethodRS256
+			if tc.name == "RS384" {
+				method = jwt.SigningMethodRS384
+			}
+			tok := jwt.NewWithClaims(method, claims)
 			tok.Header["kid"] = "test"
 			raw, err := tok.SignedString(signer)
 			if err != nil {
@@ -95,7 +100,7 @@ func TestBrowserBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keys, err := (&jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Algorithm: "RS256"}).MarshalJSON()
+	keys, err := (&jose.JSONWebKey{Key: &key.PublicKey, KeyID: "test", Use: "sig"}).MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +114,15 @@ func TestBrowserBinding(t *testing.T) {
 		if r.FormValue("code") == "bad" {
 			nonce = "other"
 		}
-		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"iss": Issuer, "aud": "web", "sub": "subject", "exp": time.Now().Add(time.Minute).Unix(), "nonce": nonce})
+		method := jwt.SigningMethodRS256
+		issuer := "https://auth.aranlucas.workers.dev/api/auth"
+		switch r.FormValue("code") {
+		case "issuer":
+			issuer += "/"
+		case "RS384":
+			method = jwt.SigningMethodRS384
+		}
+		tok := jwt.NewWithClaims(method, jwt.MapClaims{"iss": issuer, "aud": "web", "sub": "subject", "exp": time.Now().Add(time.Minute).Unix(), "nonce": nonce})
 		raw, err := tok.SignedString(key)
 		if err != nil {
 			t.Error(err)
@@ -150,6 +163,8 @@ func TestBrowserBinding(t *testing.T) {
 		want       int
 	}{{"foreign browser", "ok", 400},
 		{"wrong nonce", "bad", 401},
+		{"wrong issuer", "issuer", 401},
+		{"wrong algorithm", "RS384", 401},
 		{"valid", "ok", 303}} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest("GET", callback+"?state="+q.Get("state")+"&code="+tc.code, nil)

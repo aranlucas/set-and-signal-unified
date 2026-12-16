@@ -9,9 +9,9 @@ RS256 signature and expiry, the exact resource audience, and the `workset` scope
 ## Before merging
 
 1. In [Auth operator](https://auth.aranlucas.workers.dev/account/operator), use **Create client** for a confidential web client per environment. Request authorization code with PKCE and `openid profile email`. Use `https://opengym2.up.railway.app/api/auth/callback` in production and `https://set-and-signal.localhost/api/auth/callback` for Portless. Leave post-logout URLs empty. Both repositories target the same service and can reuse its client at cutover.
-2. Set `SHARED_AUTH_CLIENT_ID` and `SHARED_AUTH_CLIENT_SECRET` on the Railway Go service and the corresponding local values in `web/.env.local`. Keep `PUBLIC_URL` and `ORIGIN` equal to the browser origin. Set `ADMIN_SUBS` to the comma-separated shared IDs of former `ADMIN_UIDS` admins (empty if none). Existing SQLite admin flags and disabled status remain in effect.
+2. Set `SHARED_AUTH_CLIENT_ID` and `SHARED_AUTH_CLIENT_SECRET` on the Railway Go service and the corresponding local values in `web/.env.local`. Keep `PUBLIC_URL` and `ORIGIN` equal to the browser origin. Review both `ADMIN_UIDS` and `SELECT id FROM users WHERE admin = 1;` in SQLite. For each admin who should retain access, verify their mapping and add their shared Auth `sub` to comma-separated `ADMIN_SUBS`. An empty list grants no access. SQLite admin flags are ignored. Disabled users remain blocked.
 3. For every hosted user including admins, verify their shared account. For a missing user, the Auth operator runs `pnpm run create-user email@example.test "Display Name"` from the configured Auth checkout with remote D1 access, substitutes the person's details, and delivers the generated password privately. No Auth admin role is needed. Get the immutable Auth user ID from Auth. Never infer a link from email or display name.
-4. Back up SQLite. With writes stopped, run [link-user.sql](link-user.sql) once per verified pair against the service database before cutover. Use the SQLite CLI with `.bail on`, `.parameter init`, `.parameter set @sub 'SHARED_ID'`, `.parameter set @uid 'LOCAL_ID'`, then `.read docs/link-user.sql`. Test on a copy first. The same pair can be replayed. Conflicting or unknown users fail. On an empty installation, start once to initialize the schema and create a local profile with `INSERT INTO users(id,name,created) VALUES(lower(hex(randomblob(16))), 'Display Name', datetime('now')) RETURNING id;` before linking. New users follow the same process. Only mapped users can sign in. Old invite codes cannot create accounts.
+4. Back up SQLite. With writes stopped, run [link-user.sql](link-user.sql) once per verified pair against the service database before cutover. Use the SQLite CLI with `.bail on`, `.parameter init`, `.parameter set @sub 'SHARED_ID'`, `.parameter set @uid 'LOCAL_ID'`, then `.read docs/link-user.sql`. The script previews the pair and rolls back. Check the IDs and resolve any uniqueness (conflicting mapping), foreign-key (missing user) or NOT NULL (empty IDs or subject already linked) errors before applying. To commit, create a local copy with `sed 's/^ROLLBACK;$/COMMIT;/' docs/link-user.sql > docs/link-user-apply.sql` and explicitly run `.read docs/link-user-apply.sql` with the same parameters. Delete the copy afterward. Replaying the same pair is safe. On an empty installation, start once to initialize the schema and create a local profile with `INSERT INTO users(id,name,created) VALUES(lower(hex(randomblob(16))), 'Display Name', datetime('now')) RETURNING id;` before linking. New users follow the same process. Only mapped users can sign in. Old invite codes cannot create accounts.
 5. Register the resource below in shared Auth. Include its identifier in `CONSENT_MCP_RESOURCES` and `workset` in the provider scopes and client registration defaults. MCP clients self-register and request explicit resource consent. For local MCP testing, register a separate resource with identifier `https://set-and-signal.localhost/mcp` and the same scopes and lifetime.
 
 ```ts
@@ -23,7 +23,20 @@ RS256 signature and expiry, the exact resource audience, and the `workset` scope
 }
 ```
 
+### Android
+
+Before merging, use **Create client** for a public native client with PKCE,
+authorization code and refresh grants, redirects `fivefold://oauth` (release) and `setandsignalqa://oauth` (QA), no logout URL
+or secret, and scopes `openid workset offline_access`. Grant the resource for the
+chosen environment. Set `EXPO_PUBLIC_SHARED_AUTH_CLIENT_ID` in the Expo build
+environment and `EXPO_PUBLIC_API_URL` to the corresponding browser origin. Rebuild
+and sign in again. The app uses Expo AuthSession for the browser and PKCE and
+Better Auth for token exchange and refresh. Offline data stays on the device.
+Garmin consent, credentials and its separate resource are unchanged.
+
 ## After merging
+
+Railway’s plan for set-and-signal #118 deletes `opengym2-demo.RP_ID`. This is safe because the service no longer registers or verifies WebAuthn passkeys. Shared Auth manages its own relying party. Remove any remaining `INVITE_ONLY` setting. Public registration and local invite codes are gone.
 
 First startup invalidates previous web sessions and drops local OAuth clients,
 codes and refresh tokens. Reconnect MCP clients. Remove old sign-in apps and
@@ -31,14 +44,3 @@ codes and refresh tokens. Reconnect MCP clients. Remove old sign-in apps and
 `GITHUB_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`,
 `APPLE_PRIVATE_KEY`, `RP_ID` and `ADMIN_UIDS` after confirming access. Retain the
 volume, session secret, Convex keys, push credentials and service API keys.
-
-## Android
-
-Before merging, use **Create client** for a public native client with PKCE,
-authorization code and refresh grants, redirect `fivefold://oauth`, no logout URL
-or secret, and scopes `openid workset offline_access`. Grant the resource for the
-chosen environment. Set `EXPO_PUBLIC_SHARED_AUTH_CLIENT_ID` in the Expo build
-environment and `EXPO_PUBLIC_API_URL` to the corresponding browser origin. Rebuild
-and sign in again. The app uses Expo AuthSession for the browser and PKCE and
-Better Auth for token exchange and refresh. Offline data stays on the device.
-Garmin consent, credentials and its separate resource are unchanged.

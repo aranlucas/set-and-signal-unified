@@ -6,4 +6,6 @@ INSERT INTO oidc_identities(provider, subject, user_id, created)
 VALUES ('shared', nullif(trim(@sub), ''), nullif(trim(@uid), ''), datetime('now'))
 ON CONFLICT(provider, subject) DO UPDATE SET
   user_id = CASE WHEN user_id = excluded.user_id THEN user_id ELSE NULL END;
-COMMIT;
+SELECT subject, user_id FROM oidc_identities WHERE provider='shared' AND subject=@sub;
+-- To apply a verified pair, change only the final statement in a local copy.
+ROLLBACK;

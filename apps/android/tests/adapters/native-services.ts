@@ -176,3 +176,13 @@ export function deleteItemAsync(_key: string) {
 export function openBrowserAsync(_url: string) {
   return Promise.resolve({ type: "dismiss" });
 }
+
+const constants = { expoConfig: { scheme: "fivefold" } };
+
+export default constants;
+
+type RedirectOptions = { scheme: string; path: string };
+
+export function makeRedirectUri({ scheme, path }: RedirectOptions) {
+  return `${scheme}://${path}`;
+}

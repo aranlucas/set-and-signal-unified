@@ -289,7 +289,6 @@ export const sessionResponse = v.object({ user: v.nullable(userSchema) });
 export const authResponse = v.object({ user: userSchema });
 
 export const configResponse = v.object({
-  invite_only: v.boolean(),
   oidc_providers: v.optional(v.array(v.string())),
   mcp_url: v.optional(v.string()),
 });
@@ -325,12 +324,6 @@ const adminUser = v.object({
   live: v.optional(v.nullable(adminLiveInfo)),
 });
 
-const adminInvite = v.object({
-  code: v.pipe(v.string(), v.minLength(1)),
-  usedBy: v.optional(v.nullable(v.string())),
-  usedByName: v.optional(v.nullable(v.string())),
-});
-
 const adminRoutineSummary = v.object({
   id,
   name: v.string(),
@@ -340,15 +333,7 @@ const adminRoutineSummary = v.object({
 
 export const adminUsersResponse = v.object({
   users: v.array(adminUser),
-  invite_only: v.optional(v.boolean()),
 });
-
-export const adminInvitesResponse = v.object({
-  invites: v.array(adminInvite),
-  invite_only: v.optional(v.boolean()),
-});
-
-export const adminInviteResponse = v.object({ invite: adminInvite });
 
 export const adminUserResponse = v.object({
   user: adminUser,
@@ -423,13 +408,9 @@ export type AdminLiveInfo = v.InferOutput<typeof adminLiveInfo>;
 
 export type AdminUser = v.InferOutput<typeof adminUser>;
 
-export type AdminInvite = v.InferOutput<typeof adminInvite>;
-
 export type AdminRoutineSummary = v.InferOutput<typeof adminRoutineSummary>;
 
 export type AdminUsersResponse = v.InferOutput<typeof adminUsersResponse>;
-
-export type AdminInvitesResponse = v.InferOutput<typeof adminInvitesResponse>;
 
 export type AdminUserResponse = v.InferOutput<typeof adminUserResponse>;
 

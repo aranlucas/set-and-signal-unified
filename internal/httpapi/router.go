@@ -86,9 +86,6 @@ func Router(s *Server) http.Handler {
 	r.Get("/api/admin/users", s.adminUsers)
 	r.Get("/api/admin/user", s.adminUser)
 	r.Post("/api/admin/user/disable", s.adminDisable)
-	r.Get("/api/admin/invites", s.adminInvites)
-	r.Post("/api/admin/invites/new", s.adminNewInvite)
-	r.Post("/api/admin/invites/revoke", s.adminRevokeInvite)
 
 	r.Get("/api/ai/status", s.aiStatus)
 	r.Post("/api/ai/next-workout", s.postAINextWorkout)
@@ -230,11 +227,8 @@ func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) *store.Use
 	return c.user
 }
 
-// isAdmin mirrors upstream: explicit flag or membership in ADMIN_SUBS.
+// Only shared subjects in ADMIN_SUBS grant administrative access.
 func (s *Server) isAdmin(u *store.User) bool {
-	if u.Admin {
-		return true
-	}
 	var sub string
 	return len(s.Cfg.AdminSubs) > 0 && s.ST.DB.QueryRow("SELECT subject FROM oidc_identities WHERE provider='shared' AND user_id=?", u.ID).Scan(&sub) == nil && slices.Contains(s.Cfg.AdminSubs, sub)
 }

@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { randomUUID } from "expo-crypto";
 import {
   hostedProfileSchema,
@@ -324,9 +325,10 @@ export async function signIn(baseInput: string): Promise<void> {
 
   const base = url.origin;
   publish({ phase: "loading", error: "" });
-  const redirectUri = AuthSession.makeRedirectUri({ scheme: "fivefold", path: "oauth" });
 
   try {
+    const scheme = z.string().min(1).parse(Constants.expoConfig?.scheme);
+    const redirectUri = AuthSession.makeRedirectUri({ scheme, path: "oauth" });
     const clientId = z.string().optional().parse(process.env.EXPO_PUBLIC_SHARED_AUTH_CLIENT_ID);
 
     if (!clientId) {

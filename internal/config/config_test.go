@@ -12,7 +12,6 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("PUBLIC_URL", "")
 	t.Setenv("RP_NAME", "")
 	t.Setenv("ADMIN_SUBS", "")
-	t.Setenv("INVITE_ONLY", "")
 	t.Setenv("SESSION_DAYS", "")
 	t.Setenv("OPENROUTER_API_KEY", "")
 	t.Setenv("OPENROUTER_MODEL", "")
@@ -28,7 +27,6 @@ func TestLoadDefaults(t *testing.T) {
 		PublicURL:       "http://localhost:8080",
 		RPName:          "Set & Signal",
 		AdminSubs:       []string{},
-		InviteOnly:      false,
 		SessionDays:     90,
 		OpenRouterKey:   "",
 		OpenRouterModel: "openrouter/free",
@@ -71,23 +69,6 @@ func TestSessionDaysClamp(t *testing.T) {
 		t.Setenv("SESSION_DAYS", c.env)
 		if got := Load().SessionDays; got != c.want {
 			t.Errorf("SESSION_DAYS=%q → %d, want %d", c.env, got, c.want)
-		}
-	}
-}
-
-func TestInviteOnly(t *testing.T) {
-	truthy := []string{"1", "true", "TRUE", "Yes", "ON", "on"}
-	for _, v := range truthy {
-		t.Setenv("INVITE_ONLY", v)
-		if !Load().InviteOnly {
-			t.Errorf("INVITE_ONLY=%q should be true", v)
-		}
-	}
-	falsy := []string{"", "0", "false", "no", "off", "yes please"}
-	for _, v := range falsy {
-		t.Setenv("INVITE_ONLY", v)
-		if Load().InviteOnly {
-			t.Errorf("INVITE_ONLY=%q should be false", v)
 		}
 	}
 }

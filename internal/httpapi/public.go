@@ -26,12 +26,11 @@ func (s *Server) config(w http.ResponseWriter, _ *http.Request) {
 		providers = s.OAuth.ProviderIDs()
 	}
 	writeJSON(w, http.StatusOK, struct {
-		InviteOnly    bool     `json:"invite_only"`
 		OIDCProviders []string `json:"oidc_providers"`
 		MCPURL        string   `json:"mcp_url"`
 	}{
-		InviteOnly: s.Cfg.InviteOnly, OIDCProviders: providers,
-		MCPURL: strings.TrimRight(s.Cfg.PublicURL, "/") + "/mcp",
+		OIDCProviders: providers,
+		MCPURL:        strings.TrimRight(s.Cfg.PublicURL, "/") + "/mcp",
 	})
 }
 

@@ -205,7 +205,7 @@ func TestRouteContract(t *testing.T) {
 		{
 			"config is public", "GET", "/api/config", "", "", 200, "",
 			func(t *testing.T, _ *http.Response, b map[string]any) {
-				if b["invite_only"] != false {
+				if b["invite_only"] != nil {
 					t.Fatalf("config body = %v", b)
 				}
 			},
@@ -327,9 +327,6 @@ func TestRouteContractAdminActivityPush(t *testing.T) {
 		{"admin users forbidden for non-admin session", "GET", "/api/admin/users", "", "cookie", 403, "forbidden", false},
 		{"admin user drill-down unauthenticated", "GET", "/api/admin/user?id=u1", "", "", 401, "not signed in", false},
 		{"admin disable unauthenticated", "POST", "/api/admin/user/disable", `{"id":"u1"}`, "", 401, "not signed in", false},
-		{"admin invites unauthenticated", "GET", "/api/admin/invites", "", "", 401, "not signed in", false},
-		{"admin invites/new rejects bearer", "POST", "/api/admin/invites/new", `{}`, "bearer", 401, "not signed in", false},
-		{"admin invites/revoke unknown code", "POST", "/api/admin/invites/revoke", `{"code":"DEADBEEFDEADBEEF"}`, "admin", 404, "no such code", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -375,7 +372,7 @@ func TestAdminUsersRowsAndDrillDown(t *testing.T) {
 		row["disabled"] != false || row["admin"] != true || row["invitedBy"] != nil {
 		t.Fatalf("admin row = %v", row)
 	}
-	if body["invite_only"] != false || body["now"] == nil {
+	if body["invite_only"] != nil || body["now"] == nil {
 		t.Fatalf("envelope = %v", body)
 	}
 
@@ -412,10 +409,13 @@ func TestAdminUsersRowsAndDrillDown(t *testing.T) {
 
 func TestAdminDisable(t *testing.T) {
 	e := newTestEnv(t)
-	if err := e.st.CreateUser(store.User{ID: "boss", Name: "Boss", Admin: true}); err != nil {
+	if err := e.st.CreateUser(store.User{ID: "boss", Name: "Boss"}); err != nil {
 		t.Fatal(err)
 	}
-	e.srv.Cfg.AdminSubs = []string{"sub1"}
+	if _, err := e.st.DB.Exec("INSERT INTO oidc_identities(provider,subject,user_id,created) VALUES ('shared','boss-sub','boss','')"); err != nil {
+		t.Fatal(err)
+	}
+	e.srv.Cfg.AdminSubs = []string{"sub1", "boss-sub"}
 
 	// Admin cannot disable an admin.
 	if resp, b := e.do("POST", "/api/admin/user/disable", `{"id":"boss"}`, "admin"); resp.StatusCode != 400 || errOf(b) != "cannot disable an admin" {
@@ -447,67 +447,6 @@ func TestAdminDisable(t *testing.T) {
 	resp, b = e.do("POST", "/api/admin/user/disable", `{"id":"u2","disabled":false}`, "admin")
 	if resp.StatusCode != 200 || b["disabled"] != false {
 		t.Fatalf("re-enable u2 = %d %v", resp.StatusCode, b)
-	}
-}
-
-func TestInviteLifecycle(t *testing.T) {
-	e := newTestEnv(t)
-	e.srv.Cfg.AdminSubs = []string{"sub1"}
-	e.srv.Cfg.InviteOnly = true
-
-	_, created := e.do("POST", "/api/admin/invites/new", `{"note":" for greg "}`, "admin")
-	inv := created["invite"].(map[string]any)
-	code, _ := inv["code"].(string)
-	if len(code) != 16 || inv["note"] != " for greg " || inv["createdBy"] != "u1" { // upstream keeps String(note).slice(0,60) untrimmed
-		t.Fatalf("invite = %v", inv)
-	}
-	// Codes are unique: a second mint differs.
-	_, again := e.do("POST", "/api/admin/invites/new", `{}`, "admin")
-	if again["invite"].(map[string]any)["code"] == code {
-		t.Fatal("duplicate invite code")
-	}
-
-	_, list := e.do("GET", "/api/admin/invites", "", "admin")
-	if list["invite_only"] != true {
-		t.Fatalf("invite_only = %v", list["invite_only"])
-	}
-	invites := list["invites"].([]any)
-	if len(invites) != 2 {
-		t.Fatalf("invites list = %v", invites)
-	}
-
-	// An unused code revokes cleanly…
-	if resp, b := e.do("POST", "/api/admin/invites/revoke", `{"code":"`+strings.ToLower(code)+`"}`, "admin"); resp.StatusCode != 200 || b["ok"] != true {
-		t.Fatalf("revoke (case-insensitive) = %d %v", resp.StatusCode, b)
-	}
-	// …but a used one refuses forever.
-	if err := e.st.UpsertInvite(store.Invite{Code: "USEDMARKER1234567", UsedBy: "u1", UsedAt: "2026-08-23T00:00:00Z"}); err != nil {
-		t.Fatal(err)
-	}
-	if resp, b := e.do("POST", "/api/admin/invites/revoke", `{"code":"usedmarker1234567"}`, "admin"); resp.StatusCode != 400 || errOf(b) != "already used — cannot revoke" {
-		t.Fatalf("revoke used = %d %v", resp.StatusCode, b)
-	}
-
-	// usedByName resolves even when the redeemer is disabled (upstream's
-	// db.users.find sees disabled users too).
-	if err := e.st.CreateUser(store.User{ID: "u5", Name: "Nina"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.st.SetDisabled("u5", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.st.UpsertInvite(store.Invite{Code: "DISABLEDUSER12345", UsedBy: "u5"}); err != nil {
-		t.Fatal(err)
-	}
-	_, list = e.do("GET", "/api/admin/invites", "", "admin")
-	for _, inv := range list["invites"].([]any) {
-		m := inv.(map[string]any)
-		if m["code"] == code {
-			t.Fatalf("revoked invite still listed: %v", m)
-		}
-		if m["code"] == "DISABLEDUSER12345" && m["usedByName"] != "Nina" {
-			t.Fatalf("disabled redeemer name not resolved: %v", m)
-		}
 	}
 }
 
@@ -758,5 +697,28 @@ func TestAINextWorkoutWithStub(t *testing.T) {
 	}
 	if got := called.Load() - before; got != 0 {
 		t.Fatalf("provider was called for oversized digest (%d times)", got)
+	}
+}
+
+func TestLegacyAdminDenied(t *testing.T) {
+	e := newTestEnv(t)
+	if _, err := e.st.DB.Exec("UPDATE users SET admin=1 WHERE id='u1'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, subs := range [][]string{nil, {"unrelated"}} {
+		e.srv.Cfg.AdminSubs = subs
+		if resp, _ := e.do("GET", "/api/admin/users", "", "cookie"); resp.StatusCode != 403 {
+			t.Errorf("ADMIN_SUBS=%v: got %d, want 403", subs, resp.StatusCode)
+		}
+	}
+}
+
+func TestInviteRoutesRemoved(t *testing.T) {
+	e := newTestEnv(t)
+	e.srv.Cfg.AdminSubs = []string{"sub1"}
+	for suffix, method := range map[string]string{"": "GET", "/new": "POST", "/revoke": "POST"} {
+		if resp, _ := e.do(method, "/api/admin/invites"+suffix, "", "admin"); resp.StatusCode != 404 {
+			t.Errorf("%s: got %d, want 404", suffix, resp.StatusCode)
+		}
 	}
 }

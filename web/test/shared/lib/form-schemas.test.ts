@@ -4,7 +4,6 @@ import {
   createCustomExerciseFormSchema,
   createExerciseConfigFormSchema,
   createMeasurementsFormSchema,
-  createRegistrationFormSchema,
   createStartingStrengthFormSchema,
   createTopWeightFormSchema,
   createWeightFormSchema,
@@ -13,33 +12,6 @@ import {
 const t = (_key: string, defaultValue: string) => defaultValue;
 
 describe("form schemas", () => {
-  it("trims registration fields and requires an invite code only in invite-only mode", () => {
-    expect(
-      v.parse(createRegistrationFormSchema(t, false), {
-        name: "  Ada  ",
-        inviteCode: "  code  ",
-      }),
-    ).toEqual({ name: "Ada", inviteCode: "code" });
-
-    const result = v.safeParse(createRegistrationFormSchema(t, true), {
-      name: "Ada",
-      inviteCode: "   ",
-    });
-
-    expect(result.success).toBe(false);
-    expect(result.issues?.[0]?.message).toBe("An invite code is required");
-  });
-
-  it("uses translated field messages", () => {
-    const result = v.safeParse(
-      createRegistrationFormSchema((key) => `translated:${key}`, false),
-      { name: "", inviteCode: "" },
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.issues?.[0]?.message).toBe("translated:account.enterName");
-  });
-
   it("accepts positive bodyweight and non-negative top weight", () => {
     expect(v.safeParse(createWeightFormSchema(t), { weight: 0 }).success).toBe(false);
     expect(v.safeParse(createWeightFormSchema(t), { weight: 72.5 }).success).toBe(true);
