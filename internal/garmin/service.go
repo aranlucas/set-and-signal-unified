@@ -8,7 +8,9 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/sha256"
+	"crypto/subtle"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -29,6 +31,10 @@ import (
 var ErrDisconnected = errors.New("connect Garmin to continue")
 var ErrUnavailable = errors.New("Garmin is unavailable; reconnect or try again later")
 
+// ErrForeignBrowser rejects a callback from a browser that neither started the
+// connection nor is signed in to the account that did.
+var ErrForeignBrowser = errors.New("Garmin connection was started in another browser")
+
 type Service struct {
 	st                         *store.Store
 	box                        cipher.AEAD
@@ -48,6 +54,12 @@ type pending struct {
 	Verifier string
 	Expires  time.Time
 	ClientID string
+	Browser  string // hash of the nonce cookie held by the browser that started
+}
+
+func nonceHash(nonce string) string {
+	sum := sha256.Sum256([]byte(nonce))
+	return hex.EncodeToString(sum[:])
 }
 
 func New(st *store.Store, secret []byte, issuer, resource, publicURL string) (*Service, error) {
@@ -110,7 +122,10 @@ func (s *Service) config(clientID string) oauth2.Config {
 	return oauth2.Config{ClientID: clientID, RedirectURL: s.callback, Scopes: []string{"garmin:access", "offline_access"}, Endpoint: oauth2.Endpoint{AuthURL: s.issuer + "/oauth2/authorize", TokenURL: s.issuer + "/oauth2/token", AuthStyle: oauth2.AuthStyleInParams}}
 }
 
-func (s *Service) Begin(ctx context.Context, user store.User) (string, error) {
+// Begin starts a connection for user and returns the Garmin authorization URL.
+// browserNonce is the value of a cookie that the starting browser keeps until
+// the callback; only its hash is stored.
+func (s *Service) Begin(ctx context.Context, user store.User, browserNonce string) (string, error) {
 	unlock := s.lock("client")
 	defer unlock()
 	var registration struct {
@@ -151,17 +166,32 @@ func (s *Service) Begin(ctx context.Context, user store.User) (string, error) {
 	}
 	state := uuid.New().String()
 	verifier := oauth2.GenerateVerifier()
-	if err := s.save("oauth/"+state, pending{UID: user.ID, Version: user.SV, Verifier: verifier, Expires: time.Now().Add(10 * time.Minute), ClientID: registration.ClientID}, user.ID); err != nil {
+	request := pending{UID: user.ID, Version: user.SV, Verifier: verifier, Expires: time.Now().Add(10 * time.Minute), ClientID: registration.ClientID}
+	if browserNonce != "" {
+		request.Browser = nonceHash(browserNonce)
+	}
+	if err := s.save("oauth/"+state, request, user.ID); err != nil {
 		return "", err
 	}
 	cfg := s.config(registration.ClientID)
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("resource", s.resource)), nil
 }
 
-func (s *Service) Finish(ctx context.Context, state, code string) error {
+// Finish completes a connection started by Begin. The callback must come from
+// the browser that started it (browserNonce matches) or from a browser signed
+// in to the same account (sessionUID). Otherwise anyone who opened the
+// authorization URL could link their Garmin account to the starting account.
+// Android starts with a bearer token and finishes in a Custom Tab, which holds
+// the session from the app's browser sign-in but not the nonce cookie.
+func (s *Service) Finish(ctx context.Context, state, code, browserNonce, sessionUID string) error {
 	var request pending
 	if err := s.read("oauth/"+state, &request, true); err != nil || time.Now().After(request.Expires) || code == "" {
 		return errors.New("Garmin connection expired; start again")
+	}
+	sameBrowser := request.Browser != "" && browserNonce != "" &&
+		subtle.ConstantTimeCompare([]byte(nonceHash(browserNonce)), []byte(request.Browser)) == 1
+	if !sameBrowser && (sessionUID == "" || sessionUID != request.UID) {
+		return ErrForeignBrowser
 	}
 	user, err := s.st.UserByID(request.UID)
 	if err != nil || user == nil || user.Disabled || user.SV != request.Version {

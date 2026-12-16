@@ -22,5 +22,4 @@
 
 - Writes from the Go API (MCP tools, REST, workout import/finalize) go through Convex `training:replace`, which checks only that the state is an object. A record the web schema rejects then blocks the whole web snapshot, and every web device shows "Changes haven't synced".
 - Go validates the stored schedule on every load. One plan session with a non-`HH:MM` start or an over-long label (possible through web plan import) makes every Go operation fail for that user, including `/api/workout/finalize`, so the Android outbox retries forever.
-- Security: the Garmin OAuth callback is bound only to the account that started the connection, not to its browser. Someone who starts a connection and gets another person to approve it can link that person's Garmin account to their own and read their Garmin health data.
 - Android falls back to an empty hosted profile (unit `lb`) when the profile fails to parse, for example on a routine with fractional `sets`, which Go accepts. A kg account then records loads about 2.2× off without an error, and its routine list goes empty.

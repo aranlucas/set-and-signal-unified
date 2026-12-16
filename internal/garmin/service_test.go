@@ -89,9 +89,20 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
+// begin starts a connection for alice from a browser holding nonce and returns the OAuth state.
+func (f *fixture) begin(t *testing.T, nonce string) string {
+	t.Helper()
+	destination, err := f.service.Begin(t.Context(), f.user, nonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(destination)
+	return u.Query().Get("state")
+}
+
 func (f *fixture) connect(t *testing.T) {
 	t.Helper()
-	destination, err := f.service.Begin(t.Context(), f.user)
+	destination, err := f.service.Begin(t.Context(), f.user, "starting-browser")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,15 +111,43 @@ func (f *fixture) connect(t *testing.T) {
 	if q.Get("scope") != "garmin:access offline_access" || q.Get("resource") != f.issuer.URL+"/mcp" || q.Get("code_challenge_method") != "S256" {
 		t.Fatalf("incorrect authorization parameters: %s", destination)
 	}
-	if err := f.service.Finish(t.Context(), q.Get("state"), "one-time-code"); err != nil {
+	if err := f.service.Finish(t.Context(), q.Get("state"), "one-time-code", "starting-browser", ""); err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256([]byte(f.verifier))
 	if base64.RawURLEncoding.EncodeToString(sum[:]) != q.Get("code_challenge") {
 		t.Fatal("PKCE verifier was not bound to the pending request")
 	}
-	if err := f.service.Finish(t.Context(), q.Get("state"), "one-time-code"); err == nil {
+	if err := f.service.Finish(t.Context(), q.Get("state"), "one-time-code", "starting-browser", ""); err == nil {
 		t.Fatal("replayed OAuth state accepted")
+	}
+}
+
+// Someone who starts a connection and gets another person to approve it must
+// not link that person's Garmin account to their own (ROADMAP known bug).
+func TestCallbackFromAnotherBrowserLinksNothing(t *testing.T) {
+	f := newFixture(t)
+	for name, callback := range map[string]struct{ nonce, session string }{
+		"no binding":              {"", ""},
+		"another browser's nonce": {"other-browser", ""},
+		"another account":         {"", "bob"},
+	} {
+		state := f.begin(t, "starting-browser")
+		if err := f.service.Finish(t.Context(), state, "one-time-code", callback.nonce, callback.session); !errors.Is(err, ErrForeignBrowser) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if f.exchanges.Load() != 0 || f.service.Linked("alice") || f.service.Linked("bob") {
+		t.Fatalf("foreign callback linked an account: exchanges=%d", f.exchanges.Load())
+	}
+
+	// Android starts with a bearer token and finishes in a browser that holds
+	// the same account's session but not the nonce cookie.
+	if err := f.service.Finish(t.Context(), f.begin(t, "app-http-client"), "one-time-code", "", "alice"); err != nil {
+		t.Fatalf("signed-in browser of the starting account: %v", err)
+	}
+	if !f.service.Linked("alice") || f.service.Linked("bob") {
+		t.Fatal("connection not linked to the starting account")
 	}
 }
 
@@ -147,7 +186,7 @@ func TestExpiredConnectionIsConsumedWithoutExchange(t *testing.T) {
 	if err := f.service.save("oauth/expired", pending{UID: "alice", Expires: time.Now().Add(-time.Second)}, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.service.Finish(t.Context(), "expired", "code"); err == nil {
+	if err := f.service.Finish(t.Context(), "expired", "code", "", "alice"); err == nil {
 		t.Fatal("expired state accepted")
 	}
 	if f.exchanges.Load() != 0 {
@@ -214,7 +253,7 @@ func TestRefreshIsSavedBeforeGrantIsUsed(t *testing.T) {
 func TestDeletingProductAccountRemovesConnectorGrantsAndPendingConsent(t *testing.T) {
 	f := newFixture(t)
 	f.connect(t)
-	if _, err := f.service.Begin(t.Context(), f.user); err != nil {
+	if _, err := f.service.Begin(t.Context(), f.user, "starting-browser"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.service.st.DB.Exec("DELETE FROM users WHERE id=?", "alice"); err != nil {

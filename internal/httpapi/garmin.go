@@ -1,9 +1,12 @@
 package httpapi
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"regexp"
+	"strings"
 
 	"github.com/aranlucas/set-and-signal-unified/internal/garmin"
 
@@ -11,6 +14,14 @@ import (
 )
 
 var garminActivityID = regexp.MustCompile(`^[1-9][0-9]{0,19}$`)
+
+// garminBrowserCookie binds a Garmin connection to the browser that started it.
+const garminBrowserCookie = "garmin_oauth"
+
+func (s *Server) setGarminBrowserCookie(w http.ResponseWriter, nonce string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{Name: garminBrowserCookie, Value: nonce, Path: "/api/garmin/callback", MaxAge: maxAge,
+		HttpOnly: true, Secure: strings.HasPrefix(s.Cfg.PublicURL, "https:"), SameSite: http.SameSiteLaxMode})
+}
 
 func (s *Server) garminStatus(w http.ResponseWriter, r *http.Request) {
 	user := s.requireAnyAuth(w, r)
@@ -32,11 +43,18 @@ func (s *Server) garminConnect(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "Garmin is not configured")
 		return
 	}
-	destination, err := s.Garmin.Begin(r.Context(), *user)
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		serverError(w)
+		return
+	}
+	nonce := base64.RawURLEncoding.EncodeToString(raw)
+	destination, err := s.Garmin.Begin(r.Context(), *user, nonce)
 	if err != nil {
 		writeErr(w, 502, "Could not start Garmin connection")
 		return
 	}
+	s.setGarminBrowserCookie(w, nonce, 600)
 	writeJSON(w, 200, struct {
 		URL string `json:"url"`
 	}{destination})
@@ -48,7 +66,20 @@ func (s *Server) garminCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	if err := s.Garmin.Finish(r.Context(), r.URL.Query().Get("state"), r.URL.Query().Get("code")); err != nil {
+	var nonce, sessionUID string
+	if cookie, err := r.Cookie(garminBrowserCookie); err == nil {
+		nonce = cookie.Value
+	}
+	if c := callerOf(r); c != nil && c.viaCookie {
+		sessionUID = c.user.ID
+	}
+	s.setGarminBrowserCookie(w, "", -1)
+	err := s.Garmin.Finish(r.Context(), r.URL.Query().Get("state"), r.URL.Query().Get("code"), nonce, sessionUID)
+	if errors.Is(err, garmin.ErrForeignBrowser) {
+		writeErr(w, 400, "This Garmin connection was started in another browser. Sign in to Set & Signal in this browser and reconnect.")
+		return
+	}
+	if err != nil {
 		writeErr(w, 400, "Garmin connection was cancelled or expired. Return to Set & Signal and reconnect.")
 		return
 	}
