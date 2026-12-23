@@ -23,6 +23,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// statusFunctionFailed is Convex's custom status for a function that threw. Its
+// body is the usual error envelope.
+const statusFunctionFailed = 560
+
 type Client struct {
 	URL, Issuer string
 	key         *rsa.PrivateKey
@@ -125,18 +129,23 @@ func (c *Client) call[Args, Result any](uid, kind, path string, args Args, out *
 	if err != nil {
 		return err
 	}
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != statusFunctionFailed {
 		return fmt.Errorf("Convex HTTP %d", resp.StatusCode)
 	}
 	var envelope struct {
 		Status       string         `json:"status"`
 		Value        jsontext.Value `json:"value"`
 		ErrorMessage string         `json:"errorMessage"`
+		ErrorData    jsontext.Value `json:"errorData"`
 	}
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return err
 	}
 	if envelope.Status != "success" {
+		// Production deployments redact errorMessage; a ConvexError's own text is in errorData.
+		if len(envelope.ErrorData) != 0 {
+			return fmt.Errorf("Convex function failed: %s", envelope.ErrorData)
+		}
 		return fmt.Errorf("Convex function failed: %s", envelope.ErrorMessage)
 	}
 	return json.Unmarshal(envelope.Value, out)

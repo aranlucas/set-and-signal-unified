@@ -156,6 +156,19 @@ func TestLogExerciseSetsRequiresWeightOnLoadedLifts(t *testing.T) {
 	}
 }
 
+func TestLogExerciseSetsStoresZeroWeightForBodyweight(t *testing.T) {
+	data := TrainingData{Unit: "kg", Routines: []MCPRoutine{{ID: "r", Name: "R", Ex: []MCPExConfig{{ID: "pullup", Bodyweight: new(true)}}}}}
+	workout, _, err := LogExerciseSets(&data, MCPLogExerciseSetsInput{
+		ExerciseID: "pullup", D: new("2026-08-24"), Sets: []MCPLogExerciseSet{{R: 8}},
+	}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := workout.Entries[0].Sets[0].W; w == nil || *w != 0 {
+		t.Fatalf("w = %v, want 0 so the web app can read the set", w)
+	}
+}
+
 func TestValidateLoadedWorkingSetsRejectsZero(t *testing.T) {
 	err := validateLoadedWorkingSets(MCPWorkout{Entries: []MCPWorkoutEntry{gobletEntry(0, 8, 8, 8)}})
 	if err == nil {

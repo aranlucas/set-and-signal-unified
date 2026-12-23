@@ -441,7 +441,8 @@ func LogExerciseSets(data *TrainingData, input MCPLogExerciseSetsInput, now time
 		if set.Done != nil {
 			done = *set.Done
 		}
-		loggedSet := MCPLoggedSet{Done: done, W: cloneFloat(set.W), R: new(set.R)}
+		// The web app requires a weight on every reps set; a bodyweight set carries 0.
+		loggedSet := MCPLoggedSet{Done: done, W: new(floatPointerValue(set.W)), R: new(set.R)}
 		logged = append(logged, loggedSet)
 	}
 	if cfg.Sets == nil {

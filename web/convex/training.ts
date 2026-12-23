@@ -44,6 +44,29 @@ const change = v.object({
   value: v.union(v.string(), v.null()),
 });
 
+/** Why a record would block the web app, which refuses a snapshot that fails its schema. */
+function recordProblem(key: string, value: any) {
+  const slash = key.indexOf("/");
+  const kind = key.slice(0, slash);
+  const id = key.slice(slash + 1);
+
+  if (kind === "order")
+    return !["workouts", "routines", "customEx"].includes(id) ||
+      !Array.isArray(value) ||
+      value.some((item) => !validation.is(validation.string(), item)) ||
+      new Set(value).size !== value.length
+      ? "Invalid order"
+      : null;
+
+  if (kind === "field" && ["workouts", "routines", "customEx"].includes(id))
+    return "Use record changes";
+  const patch = kind === "field" ? { [id]: value } : { [kind]: [value] };
+
+  return !safeParse(appStatePatch, patch).success || (kind !== "field" && value?.id !== id)
+    ? "Invalid training record"
+    : null;
+}
+
 export const commit = mutation({
   args: { changes: v.array(change), operationId: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -95,26 +118,9 @@ export const commit = mutation({
         const value = JSON.parse(change.value);
 
         if (canonical(value) !== change.value) throw new ConvexError("Invalid record encoding");
-        const slash = change.key.indexOf("/");
-        const kind = change.key.slice(0, slash);
-        const id = change.key.slice(slash + 1);
+        const problem = recordProblem(change.key, value);
 
-        if (kind === "order") {
-          if (
-            !["workouts", "routines", "customEx"].includes(id) ||
-            !Array.isArray(value) ||
-            value.some((item) => !validation.is(validation.string(), item)) ||
-            new Set(value).size !== value.length
-          )
-            throw new ConvexError("Invalid order");
-        } else {
-          if (kind === "field" && ["workouts", "routines", "customEx"].includes(id))
-            throw new ConvexError("Use record changes");
-          const patch = kind === "field" ? { [id]: value } : { [kind]: [value] };
-
-          if (!safeParse(appStatePatch, patch).success || (kind !== "field" && value?.id !== id))
-            throw new ConvexError("Invalid training record");
-        }
+        if (problem) throw new ConvexError(problem);
       }
 
       pending.push({ change, row });
@@ -162,6 +168,19 @@ export const replace = mutation({
     if (!value || Array.isArray(value) || !validation.is(validation.object({}), value))
       throw new ConvexError("State must be an object");
     const next = new Map(splitState(value).map((row) => [row.key, row.value]));
+    const stored = new Map(records.map((row) => [row.key, row.value]));
+
+    // Go re-encodes every record it loads, for example dropping nulls, so a record that was
+    // already bad can change without being edited. Only a write that makes one bad is refused.
+    for (const [key, value] of next) {
+      const before = stored.get(key);
+
+      if (before === value) continue;
+      const problem = recordProblem(key, JSON.parse(value));
+
+      if (problem && (before === undefined || !recordProblem(key, JSON.parse(before))))
+        throw new ConvexError(`${problem}: ${key}`);
+    }
 
     await Promise.all(
       records.map(async (row) => {

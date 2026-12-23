@@ -6,6 +6,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -57,5 +58,23 @@ func TestTokenAndCompareAndSwapRetry(t *testing.T) {
 	}
 	if reads != 2 || writes != 2 || calls != 2 {
 		t.Fatalf("retry counts %d %d %d", reads, writes, calls)
+	}
+}
+
+func TestRejectedWriteReportsReason(t *testing.T) {
+	for _, status := range []int{http.StatusOK, 560} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			w.Write([]byte(`{"status":"error","errorMessage":"[Request ID: 1] Server Error","errorData":"Invalid training record: workouts/w1"}`))
+		}))
+		c, err := New(srv.URL, "https://api.example.test", t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = c.WriteState("alice", jsontext.Value(`{}`))
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), "Invalid training record: workouts/w1") {
+			t.Errorf("status %d: error = %v", status, err)
+		}
 	}
 }

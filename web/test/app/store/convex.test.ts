@@ -113,6 +113,65 @@ describe("Convex training authority", () => {
     expect(await alice.query(api.training.snapshot, {})).not.toHaveProperty("restSec");
   });
 
+  describe("service writes and the web schema", () => {
+    const workout = {
+      d: "2026-10-25",
+      end: 2,
+      entries: [{ id: "0025", sets: [{ done: true, r: 5, w: 100 }] }],
+      id: "w1",
+      name: "A",
+      start: 1,
+      vol: 500,
+    };
+
+    const badWorkout = { ...workout, entries: [{ id: "0025", sets: [{ done: true, r: 5 }] }] };
+
+    it.each([
+      ["workouts/w1", { workouts: [badWorkout] }],
+      [
+        "routines/r1",
+        { workouts: [workout], routines: [{ id: "r1", name: "A", ex: [{ id: "0025" }] }] },
+      ],
+      ["field/theme", { workouts: [workout], theme: "" }],
+    ])("rejects a write that makes %s unreadable and stores none of it", async (key, state) => {
+      const { alice } = setup();
+      await alice.mutation(api.training.replace, {
+        state: JSON.stringify({ workouts: [workout] }),
+        expected: null,
+      });
+      await expect(
+        alice.mutation(api.training.replace, {
+          state: JSON.stringify({ ...state, restSec: 60 }),
+          expected: null,
+        }),
+      ).rejects.toThrow(key);
+      const stored = await alice.query(api.training.snapshot, {});
+      expect(stored).toMatchObject({ workouts: [workout] });
+      expect(stored).not.toHaveProperty("restSec");
+    });
+
+    it("lets an owner with an already bad record keep writing good ones", async () => {
+      const { t, alice } = setup();
+      await t.run(async (ctx) => {
+        await ctx.db.insert("profiles", { owner: "alice", revision: 1 });
+
+        await Promise.all(
+          splitState({ workouts: [{ ...badWorkout, routineId: null }] }).map((row) =>
+            ctx.db.insert("records", { owner: "alice", ...row }),
+          ),
+        );
+      });
+      // Go drops the null when it saves the document, so the bad record changes too.
+      await alice.mutation(api.training.replace, {
+        state: JSON.stringify({ workouts: [badWorkout, { ...workout, id: "w2" }] }),
+        expected: null,
+      });
+      expect(await alice.query(api.training.snapshot, {})).toMatchObject({
+        workouts: [{ id: "w1" }, { id: "w2" }],
+      });
+    });
+  });
+
   it("round trips record order and rejects duplicate record identities", () => {
     const state = {
       workouts: [
