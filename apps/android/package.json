@@ -53,8 +53,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@ai-sdk/openai-compatible": "^3.0.111",
-    "@aranlucas/oxforge": "0.3.4",
+    "@ai-sdk/openai-compatible": "^3.0.112",
+    "@aranlucas/oxforge": "0.4.0",
     "@babel/core": "^7.29.21",
     "@babel/plugin-transform-react-jsx": "^7.29.17",
     "@babel/preset-typescript": "^7.29.17",

@@ -193,8 +193,8 @@ importers:
   .:
     devDependencies:
       '@aranlucas/oxforge':
-        specifier: ^0.3.4
-        version: 0.3.4(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
+        specifier: ^0.4.0
+        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -305,11 +305,11 @@ importers:
         version: 4.6.7
     devDependencies:
       '@ai-sdk/openai-compatible':
-        specifier: ^3.0.111
-        version: 3.0.111(zod@4.6.7)
+        specifier: ^3.0.112
+        version: 3.0.112(zod@4.6.7)
       '@aranlucas/oxforge':
-        specifier: 0.3.4
-        version: 0.3.4(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
+        specifier: 0.4.0
+        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
       '@babel/core':
         specifier: ^7.29.21
         version: 7.29.21(supports-color@10.2.2)
@@ -327,7 +327,7 @@ importers:
         version: 7.29.20
       '@e2e-dev/mobile':
         specifier: 0.13.1
-        version: 0.13.1(@e2e-dev/core@0.26.1)(e2e@0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7)))
+        version: 0.13.1(@e2e-dev/core@0.26.1)(e2e@0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7)))
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))
@@ -351,7 +351,7 @@ importers:
         version: 1.0.0
       e2e:
         specifier: 0.26.1
-        version: 0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7))
+        version: 0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7))
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -414,8 +414,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@aranlucas/oxforge':
-        specifier: 0.3.4
-        version: 0.3.4(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
+        specifier: 0.4.0
+        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
       '@cloudflare/vite-plugin':
         specifier: 2.2.3
         version: 2.2.3(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workerd@1.20261217.1)
@@ -569,7 +569,7 @@ importers:
     devDependencies:
       '@e2e-dev/web':
         specifier: 0.17.2
-        version: 0.17.2(@e2e-dev/core@0.26.1)(e2e@0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7)))
+        version: 0.17.2(@e2e-dev/core@0.26.1)(e2e@0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7)))
       '@shadcn/lint':
         specifier: ^0.2.5
         version: 0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))
@@ -593,7 +593,7 @@ importers:
         version: 0.0.76(convex@1.52.0(react@19.3.1))
       e2e:
         specifier: 0.26.1
-        version: 0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7))
+        version: 0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7))
       i18next-cli:
         specifier: ^1.99.2
         version: 1.99.2(@types/node@26.6.12)(@types/react@19.3.4)(react@19.3.1)(typescript@7.1.2)
@@ -639,14 +639,14 @@ packages:
       typescript:
         optional: true
 
-  '@ai-sdk/openai-compatible@3.0.111':
-    resolution: {integrity: sha512-5VyBdjLO/aXru/p0n9HOFM8l8n9dbAQeLkL+9a2XDDbBLu+WF3AAmasakmuKcrbE6CJEsE16pG3AXC//B/WNLw==}
+  '@ai-sdk/openai-compatible@3.0.112':
+    resolution: {integrity: sha512-w64DK7qDJYzKd0blOmN3kYW1V0nN39yULNsyC2Cn7FAx4lMlIAZoP27QaME441hQbEP3m6RGPsrWJ4OepGWU1Q==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/provider-utils@5.0.98':
-    resolution: {integrity: sha512-p2vDkPKt9n/8OuP7LNnZWuNHKADkmEvkCZC0mZStFFduf4wdiAzKjBEogJfzYRzHQeLnmJVM5sV8Gn7ln/O1dw==}
+  '@ai-sdk/provider-utils@5.0.99':
+    resolution: {integrity: sha512-ipq+05Rc8X9CrtCHGBi/t9HUs6BQpW7rlAKp9ddCuJufNufdcbO7adsywg/FUswF0mzap+sGDrdls1K0PoYMlg==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -659,8 +659,8 @@ packages:
     resolution: {integrity: sha512-DjOYOdZ3dzi5aexmgNpea2TXVOCFqgnfpMmOovSzo8QOXwVLHI4PiG6Xm6YPL283bcPzJ/lfv1QTtdD0HnzTmg==}
     engines: {node: '>=22'}
 
-  '@aranlucas/oxforge@0.3.4':
-    resolution: {integrity: sha512-CU/XTnzQILelpnzOm8VKQrHeXhGjHLH+jwEBwZmU5PTZpthwqMBgbFbYpRzlX0u5IowQaANp0lapr6N3sXoGag==}
+  '@aranlucas/oxforge@0.4.0':
+    resolution: {integrity: sha512-qpkOZNCIIr9CRw5w54/0ML8LBlySJxmE5iq+22IWkHzhsoxSATOogIeZA8QzgsUcyql3prZWAdhH1x1BlvPp9w==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -3220,8 +3220,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxlint/plugins@1.89.0':
-    resolution: {integrity: sha512-TJBBNl4KIxbxrSk7gsqlz6iM1kxidfyTizEzfWqXvijF2Ou8/Da58GvjemBVmCmaUamwRij+JwsVc0kpBFuqfg==}
+  '@oxlint/plugins@1.99.0':
+    resolution: {integrity: sha512-CjStYF1dca8eRftFH/oCDUCYSBOngmO191mve1OuDX4uPQKiHOHaG9zIeip1DTedkzXDyPfrQT5YuqLU0aalZw==}
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
   '@poppinss/colors@4.1.6':
@@ -6991,13 +6991,13 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  '@ai-sdk/openai-compatible@3.0.111(zod@4.6.7)':
+  '@ai-sdk/openai-compatible@3.0.112(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.43
-      '@ai-sdk/provider-utils': 5.0.98(zod@4.6.7)
+      '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
       zod: 4.6.7
 
-  '@ai-sdk/provider-utils@5.0.98(zod@4.6.7)':
+  '@ai-sdk/provider-utils@5.0.99(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.43
       '@standard-schema/spec': 1.1.0
@@ -7013,10 +7013,10 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@aranlucas/oxforge@0.3.4(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
+  '@aranlucas/oxforge@0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
       '@aranlucas/oxlint-plugin-anti-slop': 0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
-      '@oxlint/plugins': 1.89.0
+      '@oxlint/plugins': 1.99.0
       oxfmt: 0.84.0
       oxlint: 1.99.0(oxlint-tsgolint@7.0.2009)
     optionalDependencies:
@@ -7024,10 +7024,10 @@ snapshots:
       oxlint-tailwindcss: 1.17.4
       oxlint-tsgolint: 7.0.2009
 
-  '@aranlucas/oxforge@0.3.4(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))':
+  '@aranlucas/oxforge@0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))':
     dependencies:
       '@aranlucas/oxlint-plugin-anti-slop': 0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
-      '@oxlint/plugins': 1.89.0
+      '@oxlint/plugins': 1.99.0
       oxfmt: 0.84.0
       oxlint: 1.99.0(oxlint-tsgolint@7.1.2000)
     optionalDependencies:
@@ -7037,13 +7037,13 @@ snapshots:
 
   '@aranlucas/oxlint-plugin-anti-slop@0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
-      '@oxlint/plugins': 1.89.0
+      '@oxlint/plugins': 1.99.0
     optionalDependencies:
       oxlint: 1.99.0(oxlint-tsgolint@7.0.2009)
 
   '@aranlucas/oxlint-plugin-anti-slop@0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))':
     dependencies:
-      '@oxlint/plugins': 1.89.0
+      '@oxlint/plugins': 1.99.0
     optionalDependencies:
       oxlint: 1.99.0(oxlint-tsgolint@7.1.2000)
 
@@ -7916,21 +7916,21 @@ snapshots:
       pixelmatch: 8.0.0
       zod: 4.6.7
 
-  '@e2e-dev/mobile@0.13.1(@e2e-dev/core@0.26.1)(e2e@0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7)))':
+  '@e2e-dev/mobile@0.13.1(@e2e-dev/core@0.26.1)(e2e@0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7)))':
     dependencies:
       '@e2e-dev/core': 0.26.1
       '@napi-rs/image': 1.16.0
       agent-device: 0.21.45
       zod: 4.6.7
     optionalDependencies:
-      e2e: 0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7))
+      e2e: 0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7))
 
-  '@e2e-dev/web@0.17.2(@e2e-dev/core@0.26.1)(e2e@0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7)))':
+  '@e2e-dev/web@0.17.2(@e2e-dev/core@0.26.1)(e2e@0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7)))':
     dependencies:
       '@e2e-dev/core': 0.26.1
       playwright-core: 1.65.1
     optionalDependencies:
-      e2e: 0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7))
+      e2e: 0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7))
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -9287,7 +9287,7 @@ snapshots:
   '@oxlint/binding-win32-x64-msvc@1.99.0':
     optional: true
 
-  '@oxlint/plugins@1.89.0': {}
+  '@oxlint/plugins@1.99.0': {}
 
   '@poppinss/colors@4.1.6':
     dependencies:
@@ -10498,7 +10498,7 @@ snapshots:
 
   dotenv@17.4.2: {}
 
-  e2e@0.26.1(@ai-sdk/openai-compatible@3.0.111(zod@4.6.7)):
+  e2e@0.26.1(@ai-sdk/openai-compatible@3.0.112(zod@4.6.7)):
     dependencies:
       '@ai-sdk/provider': 4.0.39
       '@clack/prompts': 1.9.0
@@ -10519,7 +10519,7 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.7
     optionalDependencies:
-      '@ai-sdk/openai-compatible': 3.0.111(zod@4.6.7)
+      '@ai-sdk/openai-compatible': 3.0.112(zod@4.6.7)
 
   ee-first@1.1.1: {}
 
