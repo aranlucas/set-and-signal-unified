@@ -6,7 +6,7 @@ Railway-generated domains remain attached but are not managed by the IaC API.
 The live `opengym2` production service deploys from `aranlucas/set-and-signal`
 on `main`. This repository holds the declaration for a future cutover.
 
-The root [`railpack.json`](../railpack.json) installs Node 24 and pnpm 12.15.0,
+The root [`railpack.json`](../railpack.json) installs Node 24 and the workspace's pinned pnpm version,
 uses the Go version from `go.mod`, builds the `web` workspace, and embeds its
 output in `./cmd/opengym-api`. The runtime starts `./out` and retains the
 `/data` storage path. There is no root Dockerfile, so Railway can use Railpack.
