@@ -609,6 +609,7 @@ it("verifies the OpenAI Events HTTP subscribe, signed delivery, refresh, and uns
           Accept: "application/json, text/event-stream",
           "MCP-Protocol-Version": "2026-07-28",
           "Mcp-Method": method,
+          "Mcp-Name": z.string().parse(params.name),
         },
         body: JSON.stringify({
           jsonrpc: "2.0",
