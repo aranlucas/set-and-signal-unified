@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1
         with:
           runtime: "node@26"
@@ -28,7 +30,6 @@ jobs:
         run: pnpm --dir web build
         env:
           VITE_DEMO: "1"
-      - run: pnpm --dir web exec e2e-web install chromium --with-deps
       - run: pnpm --dir web exec e2e run
         env:
           E2E_TELEMETRY_DISABLED: "1"
@@ -45,6 +46,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1
         with:
           runtime: "node@26"
