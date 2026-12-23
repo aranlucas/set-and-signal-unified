@@ -8,7 +8,7 @@ export function bindSnackbar(value: SnackbarHostRef | null) {
 
 export function notify(message: string) {
   if (message) {
-    void host
+    host
       ?.showSnackbar({
         message,
         withDismissAction: true,

@@ -34,7 +34,7 @@
     "@hookform/resolvers": "^7.0.26",
     "@set-and-signal/training": "workspace:*",
     "@tanstack/react-query": "5.108.9",
-    "@tanstack/react-router": "1.172.0",
+    "@tanstack/react-router": "1.172.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "convex": "^1.52.0",
@@ -70,7 +70,7 @@
     "portless": "0.19.0",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.5.0",
-    "typescript": "^7.1.0-dev.20261202.1",
+    "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
