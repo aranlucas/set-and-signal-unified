@@ -29,3 +29,10 @@ Protect observable contracts. Keep implementation details out of assertions and
 avoid reproducing implementation logic in assertions or mocks. Treat temporary
 development scaffolding as disposable and keep checks that will remain useful
 after a refactor. Never delete or weaken a failing test to make the suite pass.
+
+## Verify locally
+
+- `pnpm check` runs what CI runs, except the end-to-end journeys. It takes about 1.5 minutes with warm caches and needs Go, Node, `pnpm` on `PATH` (`corepack enable`) and `pnpm install --frozen-lockfile`. No accounts or secrets.
+- `pnpm check:e2e` runs the web journeys in Chromium against the offline demo, in about 10 seconds once Chromium is installed. It needs port 4173. It writes the demo to `web/dist`, which Go embeds, and rebuilds the normal app at the end; if it fails, run `pnpm --dir web build` yourself.
+- Run them one after the other: both write `web/dist`.
+- Not covered: the Android emulator journey ([apps/android/docs/e2e.md](apps/android/docs/e2e.md)), and real Garmin and Convex services.
