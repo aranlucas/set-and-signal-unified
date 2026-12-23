@@ -26,11 +26,11 @@
     "check:shared": "pnpm --filter @set-and-signal/training typecheck && pnpm --filter @set-and-signal/training test"
   },
   "devDependencies": {
-    "@aranlucas/oxforge": "^0.3.1",
+    "@aranlucas/oxforge": "^0.3.4",
     "husky": "^9.1.7",
-    "lint-staged": "^17.7.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.98.0",
+    "lint-staged": "^17.7.1",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.0.2009",
     "portless": "0.19.0",
     "vitest": "^5.1.2"
