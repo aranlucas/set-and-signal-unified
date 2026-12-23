@@ -30,7 +30,7 @@
     "check:shared": "pnpm --filter @set-and-signal/training typecheck && pnpm --filter @set-and-signal/training test"
   },
   "devDependencies": {
-    "@aranlucas/oxforge": "^0.3.4",
+    "@aranlucas/oxforge": "^0.4.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
     "oxfmt": "^0.84.0",
