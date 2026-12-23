@@ -28,6 +28,30 @@ describe("multi-session plan sharing", () => {
   });
 
   it.each([
+    [{ start: "6pm" }, {}],
+    [{ start: "25:00" }, {}],
+    [{ start: "18:00:00" }, {}],
+    [{ start: " 7:30 " }, { start: "07:30" }],
+    [{ start: "18:00", label: "  " }, { start: "18:00" }],
+    [{ label: "é".repeat(81) }, { label: "é".repeat(80) }],
+    [{ label: "🏃".repeat(80) }, { label: "🏃".repeat(80) }],
+  ])("imports session details the API accepts: %j", (details, expected) => {
+    const parsed = parsePlan(
+      JSON.stringify({
+        opengym_plan: 2,
+        exported: "2026-09-15",
+        name: "Plan",
+        week: { 2: [{ routineId: "a", ...details }] },
+        routines: [{ id: "a", name: "A", ex: [] }],
+        customEx: [],
+      }),
+    );
+
+    expect(parsed.week).toEqual({ 2: [{ routineId: "a", ...expected }] });
+    expect(parsed.scheduledDays).toBe(1);
+  });
+
+  it.each([
     { opengym_plan: 1, week: { 2: [{ routineId: "a" }] } },
     { opengym_plan: 2, week: { 2: "a" } },
   ])("rejects obsolete plan formats: %j", (fields) => {

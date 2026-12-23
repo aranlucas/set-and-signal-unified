@@ -241,6 +241,8 @@ func TestWeekValidation(t *testing.T) {
 		{"non-numeric key", `{"week":{"mon":[]}}`, "oneof"},
 		{"numeric value", `{"week":{"1":42}}`, "bad json"},
 		{"overlong value", `{"week":{"1":[{"routineId":"` + strings.Repeat("x", 41) + `"}]}}`, "routineId"},
+		{"bad start", `{"week":{"1":[{"routineId":"p","start":"6pm"}]}}`, "start"},
+		{"overlong label", `{"week":{"1":[{"routineId":"p","label":"` + strings.Repeat("x", 81) + `"}]}}`, "label"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -295,6 +297,8 @@ func TestDayPlanValidation(t *testing.T) {
 		{"missing iso", `{"plan":{"rest":true}}`, "iso"},
 		{"bad plan shape", `{"iso":"2026-08-24","plan":5}`, "bad json"},
 		{"overlong routineId", `{"iso":"2026-08-24","plan":{"sessions":[{"routineId":"` + strings.Repeat("p", 41) + `"}]}}`, "routineId"},
+		{"bad start", `{"iso":"2026-08-24","plan":{"sessions":[{"routineId":"p","start":"6pm"}]}}`, "start"},
+		{"overlong label", `{"iso":"2026-08-24","plan":{"sessions":[{"routineId":"p","label":"` + strings.Repeat("x", 81) + `"}]}}`, "label"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
