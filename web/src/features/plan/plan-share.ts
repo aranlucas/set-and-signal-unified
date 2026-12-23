@@ -165,6 +165,28 @@ export function buildPlanBundle(
   };
 }
 
+// The API accepts only HH:MM and 80-character labels, so a session keeps its place in the
+// plan but loses a start time or the end of a label that the API would reject.
+function cleanSession({ routineId, start, label }: DaySession): DaySession {
+  const session: DaySession = { routineId };
+  const time = start?.trim().padStart(5, "0");
+
+  const text = Array.from(label?.trim() ?? "")
+    .slice(0, 80)
+    .join("")
+    .trim();
+
+  if (time && /^([01]\d|2[0-3]):[0-5]\d$/u.test(time)) {
+    session.start = time;
+  }
+
+  if (text) {
+    session.label = text;
+  }
+
+  return session;
+}
+
 /**
  * Validate + normalise an imported file. Throws with a friendly message if it isn't one.
  *
@@ -203,15 +225,25 @@ export function parsePlan(raw: string | PlanBundle): ParsedPlan {
     }),
   }));
 
+  const week: ParsedPlan["week"] = {};
+
+  for (const weekday of WEEK_ORDER) {
+    const sessions = planData.week[weekday];
+
+    if (sessions) {
+      week[weekday] = sessions.map(cleanSession);
+    }
+  }
+
   return {
     name: planData.name.trim(),
     routines,
-    week: planData.week,
+    week,
     customEx,
     dropped,
     routineCount: routines.length,
     exerciseCount: routines.reduce((n, r) => n + r.ex.length, 0),
-    scheduledDays: WEEK_ORDER.filter((weekday) => planData.week[weekday]?.length).length,
+    scheduledDays: WEEK_ORDER.filter((weekday) => week[weekday]?.length).length,
   };
 }
 
