@@ -43,17 +43,45 @@ const daySchema = z.object({
   ),
 });
 
+const UNREADABLE_PROFILE =
+  "Your training profile could not be read, so its weight unit is unknown. Workouts cannot be started, saved or imported on this phone until it is fixed. Check your plan on web: every exercise needs a whole number of sets.";
+
 interface SetPatch {
   r?: number;
   w?: number;
   done?: boolean;
 }
 
+const strengthPlan = (account: HostedProfile, routine: HostedRoutine): StrengthPlan => ({
+  name: routine.name,
+  unit: account.unit,
+  restSeconds: account.restSec,
+  exercises: routine.ex.map((cfg) => {
+    if (cfg.mode && cfg.mode !== "reps") {
+      throw new Error(
+        "Use the web workout log for timed or cardio sessions. This native recorder handles strength sets.",
+      );
+    }
+
+    return {
+      id: cfg.id,
+      name:
+        account.customEx.find((exercise) => exercise.id === cfg.id)?.n ??
+        catalog.find((exercise) => exercise.id === cfg.id)?.n ??
+        cfg.id,
+      sets: cfg.sets,
+      reps: cfg.reps ?? 5,
+      weight: cfg.weight ?? 0,
+    };
+  }),
+});
+
 export function ConnectedTrainingScreen() {
   const cloud = useCloud();
   const nativeActive = useAppState((state) => state.active !== null);
   const profile = useMemo(() => hostedProfileSchema.safeParse(cloud.profile), [cloud.profile]);
-  const data = profile.success ? profile.data : hostedProfileSchema.parse({});
+  // An unreadable profile has no known unit. Defaulting one would record loads about 2.2x off.
+  const data = profile.success ? profile.data : null;
   const [draft, setDraft] = useState<HostedDraft | null>(() => readHostedDraft());
   const [date, setDate] = useState(() => localDate(Date.now()));
   const [prepared, setPrepared] = useState<ReturnType<typeof garminStrengthWorkout> | null>(null);
@@ -97,30 +125,6 @@ export function ConnectedTrainingScreen() {
       .finally(() => setBusy(false));
   };
 
-  const plan = (routine: HostedRoutine): StrengthPlan => ({
-    name: routine.name,
-    unit: data.unit,
-    restSeconds: data.restSec,
-    exercises: routine.ex.map((cfg) => {
-      if (cfg.mode && cfg.mode !== "reps") {
-        throw new Error(
-          "Use the web workout log for timed or cardio sessions. This native recorder handles strength sets.",
-        );
-      }
-
-      return {
-        id: cfg.id,
-        name:
-          data.customEx.find((exercise) => exercise.id === cfg.id)?.n ??
-          catalog.find((exercise) => exercise.id === cfg.id)?.n ??
-          cfg.id,
-        sets: cfg.sets,
-        reps: cfg.reps ?? 5,
-        weight: cfg.weight ?? 0,
-      };
-    }),
-  });
-
   const saveDraft = (next: HostedDraft | null) => {
     try {
       writeHostedDraft(next);
@@ -130,7 +134,7 @@ export function ConnectedTrainingScreen() {
     }
   };
 
-  const begin = (routine: HostedRoutine, now: number) => {
+  const begin = (account: HostedProfile, routine: HostedRoutine, now: number) => {
     setError("");
 
     if (nativeActive) {
@@ -140,10 +144,10 @@ export function ConnectedTrainingScreen() {
     }
 
     try {
-      const prescription = plan(routine);
+      const prescription = strengthPlan(account, routine);
       const id = randomUUID();
       saveDraft({
-        unit: data.unit,
+        unit: account.unit,
         restEndsAt: 0,
         workout: {
           id,
@@ -154,7 +158,7 @@ export function ConnectedTrainingScreen() {
           name: routine.name,
           prs: [],
           vol: 0,
-          source: { provider: "set-and-signal", id, recordedUnit: data.unit },
+          source: { provider: "set-and-signal", id, recordedUnit: account.unit },
           entries: prescription.exercises.map((exercise) => ({
             id: exercise.id,
             target: {
@@ -192,7 +196,7 @@ export function ConnectedTrainingScreen() {
     }
 
     if (patch.done) {
-      next.restEndsAt = now + data.restSec * 1000;
+      next.restEndsAt = now + (data?.restSec ?? 90) * 1000;
     }
 
     saveDraft(next);
@@ -202,6 +206,11 @@ export function ConnectedTrainingScreen() {
     run(async () => {
       if (!draft) {
         return;
+      }
+
+      // The draft keeps its own unit and stays on this device until the profile is readable.
+      if (!data) {
+        throw new Error(UNREADABLE_PROFILE);
       }
 
       if (!draft.workout.entries.some((entry) => entry.sets.some((set) => set.done))) {
@@ -276,16 +285,22 @@ export function ConnectedTrainingScreen() {
           saveDraft={saveDraft}
           updateSet={updateSet}
         />
-      ) : (
+      ) : null}
+      {data ? null : (
+        <Panel>
+          <Heading>Training is paused</Heading>
+          <Caption>{UNREADABLE_PROFILE}</Caption>
+        </Panel>
+      )}
+      {data && !draft ? (
         <CloudWorkoutPlan
           data={data}
           begin={begin}
           busy={busy}
           setPrepared={setPrepared}
-          plan={plan}
           setError={setError}
         />
-      )}
+      ) : null}
       {prepared ? (
         <WatchPublicationPanel
           date={date}
@@ -297,33 +312,35 @@ export function ConnectedTrainingScreen() {
           setPrepared={setPrepared}
         />
       ) : null}
-      <Panel>
-        <Heading>Recorded on your watch</Heading>
-        <Field label="Date (YYYY-MM-DD)" value={date} onChange={setDate} />
-        <Action secondary disabled={busy} onPress={readDay}>
-          Refresh Garmin recordings
-        </Action>
-        {activities.map((id) => (
-          <Action
-            key={id}
-            secondary
-            disabled={busy}
-            onPress={() =>
-              run(async () => {
-                const value = await cloudApi(
-                  `/api/garmin/activity?activityId=${encodeURIComponent(id)}`,
-                );
+      {data ? (
+        <Panel>
+          <Heading>Recorded on your watch</Heading>
+          <Field label="Date (YYYY-MM-DD)" value={date} onChange={setDate} />
+          <Action secondary disabled={busy} onPress={readDay}>
+            Refresh Garmin recordings
+          </Action>
+          {activities.map((id) => (
+            <Action
+              key={id}
+              secondary
+              disabled={busy}
+              onPress={() =>
+                run(async () => {
+                  const value = await cloudApi(
+                    `/api/garmin/activity?activityId=${encodeURIComponent(id)}`,
+                  );
 
-                setRecording(garminRecordedWorkout(value, data.unit));
-                setMatch("");
-                setRecordedRoutine("");
-              })
-            }
-          >{`Review activity ${id}`}</Action>
-        ))}
-        {message ? <Caption>{message}</Caption> : null}
-      </Panel>
-      {recording ? (
+                  setRecording(garminRecordedWorkout(value, data.unit));
+                  setMatch("");
+                  setRecordedRoutine("");
+                })
+              }
+            >{`Review activity ${id}`}</Action>
+          ))}
+          {message ? <Caption>{message}</Caption> : null}
+        </Panel>
+      ) : null}
+      {data && recording ? (
         <RecordedWorkoutReview
           recording={recording}
           data={data}
@@ -429,21 +446,13 @@ function ActiveCloudWorkout({
 
 interface CloudWorkoutPlanProps {
   data: HostedProfile;
-  begin: (routine: HostedRoutine, now: number) => void;
+  begin: (account: HostedProfile, routine: HostedRoutine, now: number) => void;
   busy: boolean;
   setPrepared: (value: ReturnType<typeof garminStrengthWorkout> | null) => void;
-  plan: (routine: HostedRoutine) => StrengthPlan;
   setError: (value: string) => void;
 }
 
-function CloudWorkoutPlan({
-  data,
-  begin,
-  busy,
-  setPrepared,
-  plan,
-  setError,
-}: CloudWorkoutPlanProps) {
+function CloudWorkoutPlan({ data, begin, busy, setPrepared, setError }: CloudWorkoutPlanProps) {
   return (
     <>
       <Panel>
@@ -464,13 +473,13 @@ function CloudWorkoutPlan({
         <Panel key={routine.id}>
           <Heading>{routine.name}</Heading>
           <Caption>{`${routine.ex.length} exercises · ${data.unit}`}</Caption>
-          <Action onPress={() => begin(routine, Date.now())}>Train on phone</Action>
+          <Action onPress={() => begin(data, routine, Date.now())}>Train on phone</Action>
           <Action
             secondary
             disabled={busy}
             onPress={() => {
               try {
-                setPrepared(garminStrengthWorkout(plan(routine)));
+                setPrepared(garminStrengthWorkout(strengthPlan(data, routine)));
                 setError("");
               } catch (cause) {
                 setError(cause instanceof Error ? cause.message : "Could not prepare workout");
