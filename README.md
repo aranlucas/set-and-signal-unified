@@ -44,7 +44,7 @@ shared sign-in client.
 
 API data goes to `./data`. The first run of
 [Portless](https://github.com/vercel-labs/portless) may ask for `sudo` to bind port
-443 and trust a local certificate. Keep `web/.env.local`, signing keys and provider
+443 and trust a local certificate. `pnpm dev:api` runs under `varlock`: [.env.schema](.env.schema) loads `CONVEX_URL`, `SHARED_AUTH_CLIENT_ID`, `SHARED_AUTH_CLIENT_SECRET` and the other API variables from the `/set-and-signal` folder of our Infisical. Without Infisical access, set `NO_INFISICAL=true` and put the values in an ignored `.env.local`. Keep `web/.env.local`, signing keys and provider
 credentials out of Git. `pnpm dev:android` and `pnpm dev:garmin` start the other apps.
 
 Only people linked to a shared Auth account can sign in. On an empty installation, start
