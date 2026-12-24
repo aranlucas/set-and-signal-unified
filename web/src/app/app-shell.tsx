@@ -120,7 +120,9 @@ export default function AppShell() {
           onStart={(routineId) => {
             setStartRoutineId(routineId);
           }}
-          onStartIntent={() => void loadStartWorkoutSheet()}
+          onStartIntent={() => {
+            loadStartWorkoutSheet().catch(console.error);
+          }}
         />
       )}
       <RestTimer />

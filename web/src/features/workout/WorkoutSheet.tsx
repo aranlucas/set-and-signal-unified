@@ -37,6 +37,7 @@ import { getAppState, getSetWeight, updateAppState } from "@/features/exercises/
 import { WeightInput } from "@/features/account/AccountSheet";
 import type { SetWorkoutSheet } from "@/features/workout/workout-state";
 import { createTopWeightFormSchema } from "@/shared/lib/form-schemas";
+import { handleAction } from "@/shared/lib/action";
 
 type TopWeightProps = {
   entryIdx: number;
@@ -336,7 +337,7 @@ export function FinishSummary({ workout, prs, e1prs = EMPTY_E1PRS, close }: Fini
         variant="default"
         onClick={() => {
           void close()
-            .then(() => void nav({ to: "/home" }))
+            .then(() => nav({ to: "/home" }))
             .catch(console.error);
         }}
       >
@@ -376,10 +377,12 @@ function TopWeightForm({
   return (
     <form
       onSubmit={(event) =>
-        void handleSubmit(
-          (values) => commit(values, unitDone),
-          () => toast(invalidWeightMessage),
-        )(event)
+        handleAction(
+          handleSubmit(
+            (values) => commit(values, unitDone),
+            () => toast(invalidWeightMessage),
+          )(event),
+        )
       }
     >
       <Controller
@@ -417,10 +420,12 @@ function TopWeightForm({
             variant="quiet"
 
             onClick={() =>
-              void handleSubmit(
-                (values) => commit(values, false),
-                () => toast(invalidWeightMessage),
-              )()
+              handleAction(
+                handleSubmit(
+                  (values) => commit(values, false),
+                  () => toast(invalidWeightMessage),
+                )(),
+              )
             }
           >
             {t("workout.completion.justClose", "Just close")}

@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,11 +41,13 @@ export default function HomeCalendarDaySheet() {
               key={workout.id}
               workout={workout}
               onClick={() =>
-                void navigate({
-                  to: "/home/workout/$workoutId",
-                  params: { workoutId: workout.id },
-                  resetScroll: false,
-                })
+                handleAction(
+                  navigate({
+                    to: "/home/workout/$workoutId",
+                    params: { workoutId: workout.id },
+                    resetScroll: false,
+                  }),
+                )
               }
             />
           ))}

@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "@/app/store/useStore";
@@ -208,11 +209,7 @@ export function ExerciseDetail({
       <Button
         variant="default"
         className="my-2.5 mb-1 w-full"
-        onClick={() =>
-          void close().then((): undefined => {
-            openAddToRoutine(exercise);
-          })
-        }
+        onClick={() => handleAction(close().then(() => openAddToRoutine(exercise)))}
       >
         <Icon name="plus" />
         {t("exercise.addMyPlan", "Add to my plan")}
@@ -221,11 +218,7 @@ export function ExerciseDetail({
         <div className="mt-2 flex gap-2">
           <Button
             className="min-w-0 flex-1"
-            onClick={() =>
-              void close().then((): undefined => {
-                openCustom(customExercise);
-              })
-            }
+            onClick={() => handleAction(close().then(() => openCustom(customExercise)))}
           >
             <Icon name="pencil" />
             {t("customExercise.edit", "Edit")}
@@ -233,11 +226,7 @@ export function ExerciseDetail({
           <Button
             variant="destructive"
             className="min-w-0 flex-1"
-            onClick={() =>
-              void close().then((): undefined => {
-                onDelete?.();
-              })
-            }
+            onClick={() => handleAction(close().then(() => onDelete?.()))}
           >
             <Icon name="trash" />
             {t("common.delete", "Delete")}

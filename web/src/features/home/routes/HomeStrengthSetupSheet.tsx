@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -177,9 +178,11 @@ export default function HomeStrengthSetupSheet() {
         <form
           className="flex min-h-full flex-col"
           onSubmit={(event) =>
-            void handleSubmit(finish, () =>
-              toast(t("startingSetup.validWeights", "Enter a starting weight for every lift")),
-            )(event)
+            handleAction(
+              handleSubmit(finish, () =>
+                toast(t("startingSetup.validWeights", "Enter a starting weight for every lift")),
+              )(event),
+            )
           }
         >
           <div className="mb-5 flex items-center justify-between gap-3">

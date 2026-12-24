@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useRef, type ChangeEvent } from "react";
 import { useReactToPrint } from "react-to-print";
 import { useNavigate } from "@tanstack/react-router";
@@ -52,7 +53,7 @@ export function PlanTools({ close, openImport }: PlanToolsProps) {
   const printPlan = useReactToPrint({
     contentRef: printRef,
     documentTitle: () => `set-and-signal-plan-${todayISO()}`,
-    onAfterPrint: () => void close(),
+    onAfterPrint: () => handleAction(close()),
     onPrintError: () => toast(t("sharing.printDialogError", "Could not open the print dialog")),
   });
 
@@ -130,7 +131,7 @@ export function PlanTools({ close, openImport }: PlanToolsProps) {
           <Button
             className="w-full"
             variant="default"
-            onClick={() => void exportFile()}
+            onClick={() => handleAction(exportFile())}
             disabled={!hasRoutines}
           >
             <Icon name="upload" />
@@ -209,7 +210,7 @@ export function PlanImport({ bundle, close }: PlanImportProps) {
   };
 
   return (
-    <form onSubmit={(event) => void handleSubmit(apply)(event)}>
+    <form onSubmit={(event) => handleAction(handleSubmit(apply)(event))}>
       <h3>
         {bundle.name
           ? t("sharing.import", "Import “{{plan}}”", { plan: bundle.name })
@@ -276,7 +277,7 @@ export function PlanImport({ bundle, close }: PlanImportProps) {
           type="button"
           variant="quiet"
 
-          onClick={() => void close()}
+          onClick={() => handleAction(close())}
         >
           {t("common.cancel", "Cancel")}
         </Button>

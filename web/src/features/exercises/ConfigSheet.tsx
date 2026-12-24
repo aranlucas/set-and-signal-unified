@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useTranslation } from "react-i18next";
 import { useForm, useWatch } from "react-hook-form";
 import { valibotResolver } from "@hookform/resolvers/valibot";
@@ -582,7 +583,7 @@ export function ExConfigSheet({
   const customExercise = isCustomExercise(exercise) ? exercise : null;
 
   return (
-    <form onSubmit={(event) => void handleSubmit(saveConfig)(event)}>
+    <form onSubmit={(event) => handleAction(handleSubmit(saveConfig)(event))}>
       <ConfigExerciseIntro exercise={exercise} cardio={cardio} />
       {!cardio && (
         <div className="mb-3.5">
@@ -670,11 +671,7 @@ function ConfigActions({
       {customExercise && (
         <Button
           type="button"
-          onClick={() =>
-            void close().then((): undefined => {
-              openCustom(customExercise);
-            })
-          }
+          onClick={() => handleAction(close().then(() => openCustom(customExercise)))}
         >
           <Icon name="pencil" />
           {t("customExercise.editDeleteExercise", "Edit or delete this exercise")}
@@ -684,11 +681,7 @@ function ConfigActions({
         <Button
           type="button"
           variant="destructive"
-          onClick={() =>
-            void close().then((): undefined => {
-              onDelete();
-            })
-          }
+          onClick={() => handleAction(close().then(() => onDelete()))}
         >
           {t("customExercise.removeRoutine", "Remove from routine")}
         </Button>

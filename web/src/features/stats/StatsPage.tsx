@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import type { AppState } from "@/shared/lib/types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -168,7 +169,7 @@ export default function Stats() {
             <h2 className="m-0 px-1 text-sm font-normal tracking-tight text-foreground/60">
               {t("stats.recentWorkouts", "Recent workouts")}
             </h2>
-            <Button size="sm" variant="ghost" onClick={() => void nav({ to: "/history" })}>
+            <Button size="sm" variant="ghost" onClick={() => handleAction(nav({ to: "/history" }))}>
               {t("common.all", "All")} {appState.workouts.length}
               <Icon name="chevronRight" />
             </Button>

@@ -37,6 +37,7 @@ import BodySignals from "./BodySignals";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import { sessionProgress } from "@/domain/training/schedule";
 import { weeklySummary, volumeTrend } from "./training-summary";
+import { handleAction } from "@/shared/lib/action";
 
 export default function Home() {
   const { t } = useTranslation();
@@ -137,11 +138,13 @@ export default function Home() {
                 sessions={todaySessions}
                 disabled={!!state.active}
                 onStart={(routineId) =>
-                  void navigate({
-                    to: "/home/pre-workout/$routineId",
-                    params: { routineId },
-                    resetScroll: false,
-                  })
+                  handleAction(
+                    navigate({
+                      to: "/home/pre-workout/$routineId",
+                      params: { routineId },
+                      resetScroll: false,
+                    }),
+                  )
                 }
               />
             </section>
@@ -158,13 +161,16 @@ export default function Home() {
                   )}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => void navigate({ to: "/home/get-started" })}>
+                  <Button
+                    size="sm"
+                    onClick={() => handleAction(navigate({ to: "/home/get-started" }))}
+                  >
                     {t("startingSetup.cta", "Set up my first plan")}
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => void navigate({ to: "/home/curated" })}
+                    onClick={() => handleAction(navigate({ to: "/home/curated" }))}
                   >
                     {t("plans.curated.browse", "Browse curated plans")}
                   </Button>
@@ -187,7 +193,7 @@ export default function Home() {
               variant="plain"
               type="button"
               className="progress-highlight"
-              onClick={() => void navigate({ to: "/stats" })}
+              onClick={() => handleAction(navigate({ to: "/stats" }))}
             >
               <span className="progress-trophy">
                 <Trophy size={21} />
@@ -211,7 +217,7 @@ export default function Home() {
           variant="plain"
           type="button"
           className="ai-dashboard-link"
-          onClick={() => void navigate({ to: "/home/ai", resetScroll: false })}
+          onClick={() => handleAction(navigate({ to: "/home/ai", resetScroll: false }))}
         >
           <Sparkles size={18} />
           {t("home.personalizeSessionAi", "Personalize this session with AI")}
@@ -255,7 +261,7 @@ function DashboardMetrics({ summary, state }: DashboardMetricsProps) {
         variant="plain"
         type="button"
         className="dashboard-metric"
-        onClick={() => void navigate({ to: "/home/calendar" })}
+        onClick={() => handleAction(navigate({ to: "/home/calendar" }))}
       >
         <span className="metric-symbol">
           <CalendarDays size={22} />
@@ -277,7 +283,7 @@ function DashboardMetrics({ summary, state }: DashboardMetricsProps) {
         variant="plain"
         type="button"
         className="dashboard-metric"
-        onClick={() => void navigate({ to: "/stats" })}
+        onClick={() => handleAction(navigate({ to: "/stats" }))}
       >
         <span className="metric-symbol">
           <ChartIcon />
@@ -307,7 +313,7 @@ function DashboardMetrics({ summary, state }: DashboardMetricsProps) {
         variant="plain"
         type="button"
         className="dashboard-metric"
-        onClick={() => void navigate({ to: "/history" })}
+        onClick={() => handleAction(navigate({ to: "/history" }))}
       >
         <span className="metric-symbol">
           <Flame size={22} />
@@ -324,7 +330,7 @@ function DashboardMetrics({ summary, state }: DashboardMetricsProps) {
         variant="plain"
         type="button"
         className="dashboard-metric"
-        onClick={() => void navigate({ to: "/stats" })}
+        onClick={() => handleAction(navigate({ to: "/stats" }))}
       >
         <span className="metric-symbol">
           <Trophy size={22} />
@@ -527,11 +533,13 @@ function TrainingWeek({ state, today, activeRoutine, viewRoutine }: TrainingWeek
               key={iso}
               className={`training-day ${iso === today ? "is-today" : ""}`}
               onClick={() =>
-                void navigate({
-                  to: "/home/day/$date",
-                  params: { date: iso },
-                  resetScroll: false,
-                })
+                handleAction(
+                  navigate({
+                    to: "/home/day/$date",
+                    params: { date: iso },
+                    resetScroll: false,
+                  }),
+                )
               }
               aria-label={`${formatDate(t, date, { weekday: "long", day: "numeric", month: "long" })}, ${statusLabel}`}
               aria-current={iso === today ? "date" : undefined}
@@ -633,7 +641,7 @@ function TrainingWeek({ state, today, activeRoutine, viewRoutine }: TrainingWeek
             variant="plain"
             type="button"
             className="panel-link"
-            onClick={() => void navigate({ to: "/plan" })}
+            onClick={() => handleAction(navigate({ to: "/plan" }))}
           >
             {t("dashboard.editSchedule", "Edit weekly schedule")}
             <ArrowRight size={14} />
@@ -750,7 +758,7 @@ function RecentActivity({ state, start, summary }: RecentActivityProps) {
           variant="plain"
           type="button"
           className="panel-link"
-          onClick={() => void navigate({ to: "/history" })}
+          onClick={() => handleAction(navigate({ to: "/history" }))}
         >
           {t("dashboard.viewAll", "View all")}
           <ArrowRight size={14} />
@@ -765,11 +773,13 @@ function RecentActivity({ state, start, summary }: RecentActivityProps) {
               className="recent-workout"
               key={workout.id}
               onClick={() =>
-                void navigate({
-                  to: "/home/workout/$workoutId",
-                  params: { workoutId: workout.id },
-                  resetScroll: false,
-                })
+                handleAction(
+                  navigate({
+                    to: "/home/workout/$workoutId",
+                    params: { workoutId: workout.id },
+                    resetScroll: false,
+                  }),
+                )
               }
             >
               <span className="activity-check">
@@ -834,7 +844,7 @@ function QuickActions({ state }: QuickActionsProps) {
       <Button
         variant="plain"
         type="button"
-        onClick={() => void navigate({ to: "/home/bodyweight", resetScroll: false })}
+        onClick={() => handleAction(navigate({ to: "/home/bodyweight", resetScroll: false }))}
       >
         <Scale size={21} />
         <span>
@@ -850,7 +860,7 @@ function QuickActions({ state }: QuickActionsProps) {
       <Button
         variant="plain"
         type="button"
-        onClick={() => void navigate({ to: "/home/measures", resetScroll: false })}
+        onClick={() => handleAction(navigate({ to: "/home/measures", resetScroll: false }))}
       >
         <Ruler size={21} />
         <span>
@@ -858,7 +868,11 @@ function QuickActions({ state }: QuickActionsProps) {
           <small>{t("dashboard.beyondScale", "Beyond the scale")}</small>
         </span>
       </Button>
-      <Button variant="plain" type="button" onClick={() => void navigate({ to: "/tools" })}>
+      <Button
+        variant="plain"
+        type="button"
+        onClick={() => handleAction(navigate({ to: "/tools" }))}
+      >
         <Layers3 size={21} />
         <span>
           {t("dashboard.calculatePlates", "Calculate plates")}
@@ -868,7 +882,7 @@ function QuickActions({ state }: QuickActionsProps) {
       <Button
         variant="plain"
         type="button"
-        onClick={() => void navigate({ to: "/home/curated", resetScroll: false })}
+        onClick={() => handleAction(navigate({ to: "/home/curated", resetScroll: false }))}
       >
         <Target size={21} />
         <span>

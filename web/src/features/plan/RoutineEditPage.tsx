@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
@@ -156,19 +157,19 @@ export default function RoutineEdit() {
           variant="circle"
           type="button"
           className="flex size-9 flex-none items-center justify-center active:scale-95"
-          onClick={() => void nav({ to: "/plan" })}
+          onClick={() => handleAction(nav({ to: "/plan" }))}
           aria-label={t("navigation.plan", "Plan")}
         >
           <Icon name="chevronLeft" />
         </Button>
         <form
           className="mx-3 min-w-0 flex-1"
-          onSubmit={(event) => void handleSubmit(saveName)(event)}
+          onSubmit={(event) => handleAction(handleSubmit(saveName)(event))}
         >
           <Input
             aria-label={t("routine.name", "Routine name")}
             {...register("name")}
-            onBlur={() => void handleSubmit(saveName)()}
+            onBlur={() => handleAction(handleSubmit(saveName)())}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) {
                 return;

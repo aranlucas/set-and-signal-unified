@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { sessionProgress } from "@/domain/training/schedule";
 import { useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
@@ -114,7 +115,7 @@ export function WorkoutDetail({ workoutId, close }: WorkoutDetailProps) {
         <Button
           variant="plain"
           className="min-h-11 min-w-11"
-          onClick={() => void close()}
+          onClick={() => handleAction(close())}
           aria-label={t("common.close", "Close")}
         >
           <Icon name="xmark" />
@@ -130,7 +131,7 @@ export function WorkoutDetail({ workoutId, close }: WorkoutDetailProps) {
       </div>
       <div className="mb-3">
         {editingNote ? (
-          <form onSubmit={(event) => void handleSubmit(saveNote)(event)}>
+          <form onSubmit={(event) => handleAction(handleSubmit(saveNote)(event))}>
             <Textarea
               {...register("note")}
               placeholder={t(
@@ -218,7 +219,7 @@ export function WorkoutDetail({ workoutId, close }: WorkoutDetailProps) {
           >
             {t("workout.completion.deleteWorkoutLabel", "Delete workout")}
           </AlertDialogTrigger>
-          <Button size="sm" className="min-h-11" onClick={() => void close()}>
+          <Button size="sm" className="min-h-11" onClick={() => handleAction(close())}>
             {t("common.done", "Done")}
           </Button>
         </div>
