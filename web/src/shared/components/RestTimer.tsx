@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useWorkoutTimer } from "@/features/workout/useWorkoutTimer";
+import { nextSet } from "@/features/workout/next-set";
+import { useStore } from "@/app/store/useStore";
 import { Button } from "@/shared/ui/button";
 import Icon from "@/shared/components/Icon";
 
@@ -17,6 +19,7 @@ export default function RestTimer() {
   const stopRest = useWorkoutTimer((state) => state.stopRest);
   const finishWorkEarly = useWorkoutTimer((state) => state.finishWorkEarly);
   const stopWork = useWorkoutTimer((state) => state.stopWork);
+  const appState = useStore((state) => state.appState);
   const on = work || timer;
 
   if (!on) {
@@ -66,10 +69,12 @@ export default function RestTimer() {
     return null;
   }
 
+  const next = nextSet(appState);
+
   return (
     <div
       id="timer"
-      className="fixed inset-x-3 bottom-24 z-60 flex animate-in flex-col items-stretch gap-2.5 rounded-xl bg-card/95 px-3.5 py-3 shadow-xl backdrop-blur-xl backdrop-saturate-180 duration-200 ease-out slide-in-from-bottom-4 lg:right-auto lg:bottom-28 lg:left-1/2 lg:-ml-64 lg:w-130 lg:flex-row lg:items-center lg:gap-3.5"
+      className={`fixed inset-x-3 bottom-24 z-60 flex animate-in flex-col items-stretch gap-2.5 rounded-xl bg-card/95 px-3.5 py-3 shadow-xl backdrop-blur-xl backdrop-saturate-180 duration-200 ease-out slide-in-from-bottom-4 lg:right-auto lg:bottom-28 lg:left-1/2 lg:-ml-64 lg:w-130 ${next ? "" : "lg:flex-row lg:items-center lg:gap-3.5"}`}
     >
       <div className="flex items-center gap-3 lg:min-w-0 lg:flex-1">
         <div className="min-w-16.5 text-3xl font-semibold tracking-tight tabular-nums">
@@ -82,6 +87,12 @@ export default function RestTimer() {
           />
         </div>
       </div>
+      {next && (
+        <div className="min-w-0 text-sm leading-snug">
+          <div className="truncate text-muted-foreground">{next.title}</div>
+          <div className="truncate font-semibold tabular-nums">{next.load}</div>
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <Button
           size="sm"

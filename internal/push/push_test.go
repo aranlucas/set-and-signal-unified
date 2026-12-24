@@ -94,7 +94,7 @@ func (f *fakePushService) setCode(path string, code int) {
 // captureSeam replaces the service's send function with a recorder that sees
 // the plaintext payload — the seam exists so tests don't need real webpush.
 func (f *fakePushService) captureSeam(p *Service) {
-	p.send = func(sub store.PushSub, payload []byte) error {
+	p.send = func(sub store.PushSub, payload []byte, _ int) error {
 		var n notification
 		_ = json.Unmarshal(payload, &n)
 		f.mu.Lock()
@@ -330,6 +330,17 @@ func TestScheduleRestTimerFiresAndReplacesPerUser(t *testing.T) {
 			t.Fatalf("expected exactly 2 rest-timer sends (one per user), got %d", rest)
 		}
 	})
+}
+
+func TestRestAlertExpiresSoon(t *testing.T) {
+	h := newHarness(t) // real sender, so the TTL header is observable
+	h.addUser(t, "u1", "alive")
+	h.push.ScheduleRestTimer("u1", 0)
+	waitFor(t, "rest alert", func() bool { return h.fake.count() == 1 })
+	// Five minutes: later than that the alert describes a rest long finished.
+	if ttl := h.fake.all()[0].TTL; ttl != "300" {
+		t.Fatalf("TTL = %q, want 300", ttl)
+	}
 }
 
 func TestCancelRestTimerPreventsFire(t *testing.T) {
