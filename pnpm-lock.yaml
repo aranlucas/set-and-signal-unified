@@ -194,7 +194,7 @@ importers:
     devDependencies:
       '@aranlucas/oxforge':
         specifier: ^0.4.0
-        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
+        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -206,10 +206,10 @@ importers:
         version: 0.84.0
       oxlint:
         specifier: ^1.99.0
-        version: 1.99.0(oxlint-tsgolint@7.0.2009)
+        version: 1.99.0(oxlint-tsgolint@7.1.2000)
       oxlint-tsgolint:
-        specifier: ^7.0.2009
-        version: 7.0.2009
+        specifier: ^7.1.2000
+        version: 7.1.2000
       portless:
         specifier: 0.19.0
         version: 0.19.0
@@ -602,13 +602,13 @@ importers:
         version: 0.84.0
       oxlint:
         specifier: ^1.99.0
-        version: 1.99.0(oxlint-tsgolint@7.0.2009)
+        version: 1.99.0(oxlint-tsgolint@7.1.2000)
       oxlint-tailwindcss:
         specifier: ^1.18.0
         version: 1.18.0
       oxlint-tsgolint:
-        specifier: ^7.0.2009
-        version: 7.0.2009
+        specifier: ^7.1.2000
+        version: 7.1.2000
       portless:
         specifier: 0.19.0
         version: 0.19.0
@@ -3038,19 +3038,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2009':
-    resolution: {integrity: sha512-yPUFODKwEHNvSI54M6samyEAkjwe+Tt+MgPy5k6f2tojZ1YIEufwubkY7B8Ry2EJ3uOBGwO+lrHTfd3d3/LNeg==}
-    cpu: [arm64]
-    os: [darwin]
-
   '@oxlint-tsgolint/darwin-arm64@7.1.2000':
     resolution: {integrity: sha512-9HsBJhnfuM/om/Dv6Slh1YQI0zNQ5JWEMqyD3/FhhefyCJRgY6UM1mYy1yRU27nE14ZGtkEN3dA8aRSRjYcikw==}
     cpu: [arm64]
-    os: [darwin]
-
-  '@oxlint-tsgolint/darwin-x64@7.0.2009':
-    resolution: {integrity: sha512-D2LJsW2RaIcG3bi0qL3e1VMIx6xEM6xeYaoXBScOCdxsJNkaGTOMfGOgZcTlm8vk2HnsCU4DPS10MgV1PMhxAw==}
-    cpu: [x64]
     os: [darwin]
 
   '@oxlint-tsgolint/darwin-x64@7.1.2000':
@@ -3058,19 +3048,9 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2009':
-    resolution: {integrity: sha512-8rKl7j0naU4pIU7+N5hk3S6TLqQLP46LLnNcj5x5P2eDEjL8CpBsWMmuEB/NdYKV3R8CQ/RZuO8dr8TXXvvLmg==}
-    cpu: [arm64]
-    os: [linux]
-
   '@oxlint-tsgolint/linux-arm64@7.1.2000':
     resolution: {integrity: sha512-JD1BQfmd3ENjR941i+C++xlpESnqh8XbIG1xODNrFapvuoH7ve4RR0xd07S5msWEiVZ9Y+mFtpGqxDhxWlky5A==}
     cpu: [arm64]
-    os: [linux]
-
-  '@oxlint-tsgolint/linux-x64@7.0.2009':
-    resolution: {integrity: sha512-VHD84yifxfJuaDq51SHWxqBfZ7h2JJ1HCvk8nKTOBtWmkFeBBLgh29gHdHrZVitR39FO07mdSatne6VUyCATfQ==}
-    cpu: [x64]
     os: [linux]
 
   '@oxlint-tsgolint/linux-x64@7.1.2000':
@@ -3078,19 +3058,9 @@ packages:
     cpu: [x64]
     os: [linux]
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2009':
-    resolution: {integrity: sha512-2P7oJtofm6NJZ62TaEB89sexWDom0kpExL6ILBKN+F1Vwwrog1vrobeNQqCBwMSZw0kN0Uvfb711xUVidLqv0Q==}
-    cpu: [arm64]
-    os: [win32]
-
   '@oxlint-tsgolint/win32-arm64@7.1.2000':
     resolution: {integrity: sha512-H/lFX0I2LQCD1iZpiaInQb6PYwKa/Lk3S5BooIsKXPoSPXKMrFR1C5skVmkuuM9IHRTpQQoFuYFaUzhW2a/2RQ==}
     cpu: [arm64]
-    os: [win32]
-
-  '@oxlint-tsgolint/win32-x64@7.0.2009':
-    resolution: {integrity: sha512-DoJefH72ocXA2URCd07or65X0bR0UV1nTaJd6zFL6g3rHW3t4Ob/hsvRFRAPT4N/ufrfGXkcXxOEWUTsh6U5yg==}
-    cpu: [x64]
     os: [win32]
 
   '@oxlint-tsgolint/win32-x64@7.1.2000':
@@ -5938,10 +5908,6 @@ packages:
     resolution: {integrity: sha512-LfTCLaSQAs2YB2NYikv+X15JNLy6+ZlouLKy4PfDaMXdni2zcDQI5MIfXPJXHL92JXQJOWkg5kjvLwdKqkICgA==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
-  oxlint-tsgolint@7.0.2009:
-    resolution: {integrity: sha512-KlIxq6cR8+O71Q9iUyFbkFat98FPfKwXMUIYXl91sdD2Cb4vBCDzviB9Yafk9OyUmYMGpqiDegn+aaGwHYCiog==}
-    hasBin: true
-
   oxlint-tsgolint@7.1.2000:
     resolution: {integrity: sha512-68l34ESlIXFn0JtCinOxbQbGQLBUW26FNXMzyNFjNdpRdHcKGuWF9hbalDC5qaZyc9X1O4Uo3pIQj76GUJIHaA==}
     hasBin: true
@@ -7013,17 +6979,6 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@aranlucas/oxforge@0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
-    dependencies:
-      '@aranlucas/oxlint-plugin-anti-slop': 0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
-      '@oxlint/plugins': 1.99.0
-      oxfmt: 0.84.0
-      oxlint: 1.99.0(oxlint-tsgolint@7.0.2009)
-    optionalDependencies:
-      '@shadcn/lint': 0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))
-      oxlint-tailwindcss: 1.18.0
-      oxlint-tsgolint: 7.0.2009
-
   '@aranlucas/oxforge@0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))':
     dependencies:
       '@aranlucas/oxlint-plugin-anti-slop': 0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
@@ -7034,12 +6989,6 @@ snapshots:
       '@shadcn/lint': 0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))
       oxlint-tailwindcss: 1.18.0
       oxlint-tsgolint: 7.1.2000
-
-  '@aranlucas/oxlint-plugin-anti-slop@0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
-    dependencies:
-      '@oxlint/plugins': 1.99.0
-    optionalDependencies:
-      oxlint: 1.99.0(oxlint-tsgolint@7.0.2009)
 
   '@aranlucas/oxlint-plugin-anti-slop@0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))':
     dependencies:
@@ -9194,37 +9143,19 @@ snapshots:
   '@oxfmt/binding-win32-x64-msvc@0.84.0':
     optional: true
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2009':
-    optional: true
-
   '@oxlint-tsgolint/darwin-arm64@7.1.2000':
-    optional: true
-
-  '@oxlint-tsgolint/darwin-x64@7.0.2009':
     optional: true
 
   '@oxlint-tsgolint/darwin-x64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2009':
-    optional: true
-
   '@oxlint-tsgolint/linux-arm64@7.1.2000':
-    optional: true
-
-  '@oxlint-tsgolint/linux-x64@7.0.2009':
     optional: true
 
   '@oxlint-tsgolint/linux-x64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2009':
-    optional: true
-
   '@oxlint-tsgolint/win32-arm64@7.1.2000':
-    optional: true
-
-  '@oxlint-tsgolint/win32-x64@7.0.2009':
     optional: true
 
   '@oxlint-tsgolint/win32-x64@7.1.2000':
@@ -12171,15 +12102,6 @@ snapshots:
       '@tailwindcss/node': 4.3.5
       tailwindcss: 4.3.5
 
-  oxlint-tsgolint@7.0.2009:
-    optionalDependencies:
-      '@oxlint-tsgolint/darwin-arm64': 7.0.2009
-      '@oxlint-tsgolint/darwin-x64': 7.0.2009
-      '@oxlint-tsgolint/linux-arm64': 7.0.2009
-      '@oxlint-tsgolint/linux-x64': 7.0.2009
-      '@oxlint-tsgolint/win32-arm64': 7.0.2009
-      '@oxlint-tsgolint/win32-x64': 7.0.2009
-
   oxlint-tsgolint@7.1.2000:
     optionalDependencies:
       '@oxlint-tsgolint/darwin-arm64': 7.1.2000
@@ -12188,29 +12110,6 @@ snapshots:
       '@oxlint-tsgolint/linux-x64': 7.1.2000
       '@oxlint-tsgolint/win32-arm64': 7.1.2000
       '@oxlint-tsgolint/win32-x64': 7.1.2000
-
-  oxlint@1.99.0(oxlint-tsgolint@7.0.2009):
-    optionalDependencies:
-      '@oxlint/binding-android-arm-eabi': 1.99.0
-      '@oxlint/binding-android-arm64': 1.99.0
-      '@oxlint/binding-darwin-arm64': 1.99.0
-      '@oxlint/binding-darwin-x64': 1.99.0
-      '@oxlint/binding-freebsd-x64': 1.99.0
-      '@oxlint/binding-linux-arm-gnueabihf': 1.99.0
-      '@oxlint/binding-linux-arm-musleabihf': 1.99.0
-      '@oxlint/binding-linux-arm64-gnu': 1.99.0
-      '@oxlint/binding-linux-arm64-musl': 1.99.0
-      '@oxlint/binding-linux-ppc64-gnu': 1.99.0
-      '@oxlint/binding-linux-riscv64-gnu': 1.99.0
-      '@oxlint/binding-linux-riscv64-musl': 1.99.0
-      '@oxlint/binding-linux-s390x-gnu': 1.99.0
-      '@oxlint/binding-linux-x64-gnu': 1.99.0
-      '@oxlint/binding-linux-x64-musl': 1.99.0
-      '@oxlint/binding-openharmony-arm64': 1.99.0
-      '@oxlint/binding-win32-arm64-msvc': 1.99.0
-      '@oxlint/binding-win32-ia32-msvc': 1.99.0
-      '@oxlint/binding-win32-x64-msvc': 1.99.0
-      oxlint-tsgolint: 7.0.2009
 
   oxlint@1.99.0(oxlint-tsgolint@7.1.2000):
     optionalDependencies:
