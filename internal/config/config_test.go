@@ -13,8 +13,8 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("RP_NAME", "")
 	t.Setenv("ADMIN_SUBS", "")
 	t.Setenv("SESSION_DAYS", "")
-	t.Setenv("OPENROUTER_API_KEY", "")
-	t.Setenv("OPENROUTER_MODEL", "")
+	t.Setenv("ZEROROUTER_API_KEY", "")
+	t.Setenv("ZEROROUTER_MODEL", "")
 	t.Setenv("SHARED_AUTH_CLIENT_ID", "")
 	t.Setenv("SHARED_AUTH_CLIENT_SECRET", "")
 
@@ -28,8 +28,8 @@ func TestLoadDefaults(t *testing.T) {
 		RPName:          "Set & Signal",
 		AdminSubs:       []string{},
 		SessionDays:     90,
-		OpenRouterKey:   "",
-		OpenRouterModel: "openrouter/free",
+		ZeroRouterKey:   "",
+		ZeroRouterModel: "auto",
 		GarminIssuer:    "https://auth.aranlucas.workers.dev/api/auth",
 		GarminResource:  "https://garmin-mcp.aranlucas.workers.dev/mcp",
 	}
@@ -44,14 +44,14 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("ORIGIN", "https://gym.example.com")
 	t.Setenv("RP_NAME", "MyGym")
 	t.Setenv("SESSION_DAYS", "7")
-	t.Setenv("OPENROUTER_API_KEY", "sk-test")
-	t.Setenv("OPENROUTER_MODEL", "openai/gpt-4o")
+	t.Setenv("ZEROROUTER_API_KEY", "sk-test")
+	t.Setenv("ZEROROUTER_MODEL", "openai/gpt-4o")
 
 	got := Load()
 	if got.Port != "8081" || got.DataDir != "/tmp/og" ||
 		got.Origin != "https://gym.example.com" || got.PublicURL != "https://gym.example.com" ||
 		got.RPName != "MyGym" ||
-		got.SessionDays != 7 || got.OpenRouterKey != "sk-test" || got.OpenRouterModel != "openai/gpt-4o" {
+		got.SessionDays != 7 || got.ZeroRouterKey != "sk-test" || got.ZeroRouterModel != "openai/gpt-4o" {
 		t.Fatalf("unexpected config: %+v", got)
 	}
 }

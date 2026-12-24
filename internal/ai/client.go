@@ -1,4 +1,4 @@
-// Package ai provides the OpenRouter-backed workout-planning client. It uses
+// Package ai provides the ZeroRouter-backed workout-planning client. It uses
 // the OpenAI Responses API with strict Structured Outputs.
 package ai
 
@@ -24,7 +24,7 @@ type Message struct {
 	Content string                         `json:"content"`
 }
 
-// Client talks to OpenRouter's OpenAI-compatible Responses API. Create with New;
+// Client talks to ZeroRouter's OpenAI-compatible Responses API. Create with New;
 // override BaseURL (and optionally HTTP) for tests.
 type Client struct {
 	APIKey  string
@@ -34,14 +34,14 @@ type Client struct {
 	HTTP    *http.Client
 }
 
-// New returns a Client pointed at the public OpenRouter endpoint with the
+// New returns a Client pointed at the public ZeroRouter endpoint with the
 // upstream 45s→30s guard: requests never hang longer than the timeout.
 func New(apiKey, model, origin string) *Client {
 	return &Client{
 		APIKey:  apiKey,
 		Model:   model,
 		Origin:  origin,
-		BaseURL: "https://openrouter.ai/api/v1",
+		BaseURL: "https://zerorouter.fly.dev/v1",
 		HTTP:    &http.Client{Timeout: 30 * time.Second},
 	}
 }
@@ -87,7 +87,7 @@ var workoutPlanSchema = sync.OnceValues(generateSchema[workoutPlan])
 
 // Chat sends the conversation and returns the assistant message content.
 // Provider-side failures surface as errors carrying the provider's own
-// message when available ("OpenRouter HTTP <status>" otherwise); an empty
+// message when available ("ZeroRouter HTTP <status>" otherwise); an empty
 // reply is an error too, like upstream.
 func (c *Client) Chat(ctx context.Context, messages []Message) (string, error) {
 	schema, err := workoutPlanSchema()
@@ -110,7 +110,7 @@ func (c *Client) Chat(ctx context.Context, messages []Message) (string, error) {
 
 	baseURL := c.BaseURL
 	if baseURL == "" {
-		baseURL = "https://openrouter.ai/api/v1"
+		baseURL = "https://zerorouter.fly.dev/v1"
 	}
 	httpClient := c.HTTP
 	if httpClient == nil {
@@ -140,17 +140,13 @@ func (c *Client) Chat(ctx context.Context, messages []Message) (string, error) {
 			},
 		},
 	}
-	response, err := client.Responses.New(
-		ctx,
-		params,
-		option.WithJSONSet("provider.require_parameters", true),
-	)
+	response, err := client.Responses.New(ctx, params)
 	if err != nil {
 		if apiErr, ok := errors.AsType[*openai.Error](err); ok {
 			if apiErr.Message != "" {
 				return "", errors.New(apiErr.Message)
 			}
-			return "", fmt.Errorf("OpenRouter HTTP %d", apiErr.StatusCode)
+			return "", fmt.Errorf("ZeroRouter HTTP %d", apiErr.StatusCode)
 		}
 		return "", err
 	}

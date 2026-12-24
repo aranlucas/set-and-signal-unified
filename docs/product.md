@@ -54,8 +54,9 @@ floor; the second is a desktop where a plan, history or export is edited.
 
 Guest and offline Android data stays on the device. Self-hosted accounts live in
 the operator's SQLite volume and Convex project. OAuth providers, Web Push, MCP
-and Garmin are opt-in. OpenRouter suggestions are opt-in and send selected
-prompts to that provider; the server is fully useful without an OpenRouter key.
+and Garmin are opt-in. Workout suggestions are opt-in: they send a digest of recent
+training to ZeroRouter, which keeps each prompt and reply for about 14 days (see
+[SECURITY.md](../SECURITY.md)). The server is fully useful without a ZeroRouter key.
 
 Exercise media is served from a pinned CDN copy rather than bundled, which keeps
 the upstream media terms visible in [NOTICE.md](../NOTICE.md).

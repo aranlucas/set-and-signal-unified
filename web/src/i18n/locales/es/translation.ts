@@ -49,7 +49,7 @@ export default {
   "ai.applyToRoutine": "Apply to today's routine",
   "ai.exerciseSwap": "{{from}} → {{to}}",
   "ai.loading": "Reading your recent workouts and thinking…",
-  "ai.missingKeyError": "This instance has no AI key configured (OPENROUTER_API_KEY).",
+  "ai.missingKeyError": "This instance has no AI key configured (ZEROROUTER_API_KEY).",
   "ai.noRoutineError": "Nothing scheduled today — assign a routine to this day first.",
   "ai.plannedBy": "planned by {{source}}",
   "ai.workoutPlanTitle": "AI workout plan",
