@@ -80,6 +80,25 @@ it("saves a logged set on the device without touching or syncing the history", (
   expect(saved.has("gym_pending_convex:alice")).toBe(false);
 });
 
+it("shares the untouched history between one edit and the next", () => {
+  const routine = { id: "push", name: "Push", emoji: "dumbbell", ex: [] };
+  const other = { id: "pull", name: "Pull", emoji: "dumbbell", ex: [] };
+  useStore.setState({
+    appState: { ...useStore.getState().appState, routines: [routine, other] },
+  });
+  const before = useStore.getState().appState;
+
+  useStore.getState().update((draft) => {
+    draft.routines[0].name = "Press";
+  });
+
+  const { appState } = useStore.getState();
+  expect(appState.routines[0].name).toBe("Press");
+  expect(before.routines[0].name).toBe("Push");
+  expect(appState.routines[1]).toBe(before.routines[1]);
+  expect(appState.workouts).toBe(before.workouts);
+});
+
 const profileWithExercise = (id: string, name: string) =>
   JSON.stringify({ customEx: [{ id, n: name, bp: "chest" }] });
 

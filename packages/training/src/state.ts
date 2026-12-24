@@ -22,7 +22,7 @@ export function canonical(value: unknown): string {
 }
 
 // eslint-disable-next-line anti-slop/no-unsafe-dictionary-type -- Forward-compatible persisted fields must survive round trips; collection IDs are checked here and consumers validate concrete fields.
-export function splitState(state: Record<string, unknown>): RecordValue[] {
+export function splitState(state: Record<string, unknown>, encode = canonical): RecordValue[] {
   const records: RecordValue[] = [];
 
   for (const [field, value] of Object.entries(state)) {
@@ -41,7 +41,7 @@ export function splitState(state: Record<string, unknown>): RecordValue[] {
           throw new Error(`Invalid or duplicate ${field} id`);
         const id = identified.output.id;
         ids.add(id);
-        records.push({ key: `${field}/${id}`, value: canonical(item) });
+        records.push({ key: `${field}/${id}`, value: encode(item) });
       }
 
       records.push({ key: `order/${field}`, value: canonical([...ids]) });
