@@ -1,18 +1,7 @@
-## Scripts: native first
+Root [AGENTS.md](../../AGENTS.md) conventions apply. Run `pnpm check` here.
 
-Before adding a script file (`scripts/`, `bin/`, `tools/`, root `*.sh|*.py|*.mjs`) or a package script that runs one, take the first rung that works:
-
-1. A flag or subcommand of a tool the repo already uses (`<tool> --help`).
-2. Declarative config for that tool (`cloudflare.config.ts`, `vite.config.ts`, `tsconfig.json`, `oxfmt.config.ts`, `pnpm-workspace.yaml`, `vitest.config.ts`).
-3. A maintained plugin for that tool.
-4. A one-line package.json script that calls a native command.
-5. A test in the existing runner (Vitest), for anything that asserts.
-6. A custom script, only for behavior specific to this repo. Its first comment names the native rung it couldn't use and why. It has a test in the existing runner, and the PR that adds it quotes that comment.
-
-## Code: libraries first
-
-Before hand-writing general-purpose code, use a well-maintained library: actively released, widely adopted, typed, and a fit for this stack. Reach for one already in the dependencies first. Write custom code for domain logic and for the glue no library covers. A PR that adds a dependency says why it was picked; a PR that hand-writes something a library covers names the library and why it didn't fit.
-
-- OAuth authorization and consent → the shared Auth service (Better Auth); this Worker verifies its JWTs with `jose`.
-- MCP transport and tool registration → @modelcontextprotocol/server.
-- Tool inputs and Garmin response validation → zod.
+- Never create workouts or calendar entries in a real Garmin account for testing: deleted fixtures left broken cards in Garmin Connect. Use the read-only `exchange-live` test for live checks.
+- Never repeat an ambiguous Garmin write automatically, or an ambiguous FIT download: its link works once.
+- Keep callback URLs, tokens and the push URL out of logs and tool results. Log only fixed event names.
+- Missing Garmin data is "not received", never zero. Don't infer rest or sets, or substitute targets for recorded work.
+- OAuth and consent belong to the shared Auth service; this Worker only verifies its JWTs with `jose`. Use `@modelcontextprotocol/server` for MCP and `zod` for inputs and Garmin responses.
