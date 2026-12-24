@@ -28,8 +28,8 @@ shared sign-in client.
 
 1. `pnpm install --frozen-lockfile`
 2. From `web`, run `pnpm exec convex dev` to link a deployment. It writes
-   `CONVEX_URL` to ignored `web/.env.local`. Set `PUBLIC_URL` there to
-   `https://set-and-signal.localhost`.
+   `VITE_CONVEX_URL` to ignored `web/.env.local`. Add the same value there as
+   `CONVEX_URL`, and set `PUBLIC_URL` there to `https://set-and-signal.localhost`.
 3. From the root, create the signing key and print its public JWKS:
    `DATA_DIR="$PWD/data" go run ./cmd/opengym-convex-key`
 4. From `web`, use `pnpm exec convex env set` to set `AUTH_ISSUER` (exactly the
@@ -38,13 +38,14 @@ shared sign-in client.
 5. In the [Auth operator](https://auth.aranlucas.workers.dev/account/operator),
    create a confidential web client: `client_secret_basic`, authorization code with
    PKCE, scopes `openid profile email`, callback
-   `https://set-and-signal.localhost/api/auth/callback`. Put
-   `SHARED_AUTH_CLIENT_ID` and `SHARED_AUTH_CLIENT_SECRET` in `web/.env.local`.
+   `https://set-and-signal.localhost/api/auth/callback`. Save
+   `SHARED_AUTH_CLIENT_ID` and `SHARED_AUTH_CLIENT_SECRET` in the `/set-and-signal`
+   folder of Infisical.
 6. Run `pnpm dev` and open `https://set-and-signal.localhost`.
 
 API data goes to `./data`. The first run of
 [Portless](https://github.com/vercel-labs/portless) may ask for `sudo` to bind port
-443 and trust a local certificate. `pnpm dev:api` runs under `varlock`: [.env.schema](.env.schema) loads `CONVEX_URL`, `SHARED_AUTH_CLIENT_ID`, `SHARED_AUTH_CLIENT_SECRET` and the other API variables from the `/set-and-signal` folder of our Infisical. Without Infisical access, set `NO_INFISICAL=true` and put the values in an ignored `.env.local`. Keep `web/.env.local`, signing keys and provider
+443 and trust a local certificate. `pnpm dev:api` runs under `varlock`: [.env.schema](.env.schema) loads the API's secrets from the `/set-and-signal` folder of our Infisical and its Convex settings from `web/.env.local`. Without Infisical access, set `NO_INFISICAL=true` and put the values in an ignored root `.env.local`. Keep `web/.env.local`, signing keys and provider
 credentials out of Git. `pnpm dev:android` and `pnpm dev:garmin` start the other apps.
 
 Only people linked to a shared Auth account can sign in. On an empty installation, start
