@@ -56,7 +56,7 @@ func writeResponseReply(t *testing.T, w http.ResponseWriter, content string) {
 
 func TestChatRequestShapeAndReply(t *testing.T) {
 	var gotBody map[string]any
-	var referer, title, auth string
+	var referer, title, auth, omitTrace string
 	c := newStubClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/responses" {
 			t.Errorf("path = %q", r.URL.Path)
@@ -64,6 +64,7 @@ func TestChatRequestShapeAndReply(t *testing.T) {
 		referer = r.Header.Get("HTTP-Referer")
 		title = r.Header.Get("X-Title")
 		auth = r.Header.Get("Authorization")
+		omitTrace = r.Header.Get("x-zerorouter-omit-trace")
 		raw, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(raw, &gotBody)
 		writeResponseReply(t, w, "hello "+fenceJSON)
@@ -73,15 +74,11 @@ func TestChatRequestShapeAndReply(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Chat: %v", err)
 	}
-	if auth != "Bearer sk-test" || referer != "http://localhost:8080" || title != "Set & Signal" {
-		t.Fatalf("headers: auth=%q referer=%q title=%q", auth, referer, title)
+	if auth != "Bearer sk-test" || referer != "http://localhost:8080" || title != "Set & Signal" || omitTrace != "" {
+		t.Fatalf("headers: auth=%q referer=%q title=%q omit-trace=%q", auth, referer, title, omitTrace)
 	}
 	if gotBody["model"] != "openai/gpt-4o-mini" || gotBody["temperature"] != 0.4 || gotBody["max_output_tokens"] != float64(1500) {
 		t.Fatalf("request body = %v", gotBody)
-	}
-	provider, _ := gotBody["provider"].(map[string]any)
-	if provider["require_parameters"] != true {
-		t.Fatalf("provider = %v", provider)
 	}
 	textConfig, _ := gotBody["text"].(map[string]any)
 	responseFormat, _ := textConfig["format"].(map[string]any)
@@ -130,7 +127,7 @@ func TestChatProviderErrorPrefersMessage(t *testing.T) {
 		w.WriteHeader(http.StatusBadGateway)
 		_, _ = w.Write([]byte(`not json`))
 	})
-	if _, err := c2.Chat(t.Context(), nil); err == nil || err.Error() != "OpenRouter HTTP 502" {
+	if _, err := c2.Chat(t.Context(), nil); err == nil || err.Error() != "ZeroRouter HTTP 502" {
 		t.Fatalf("fallback err = %v", err)
 	}
 }
@@ -156,11 +153,11 @@ func TestChatHonorsCallerCancellation(t *testing.T) {
 }
 
 func TestChatLiveStructuredOutput(t *testing.T) {
-	apiKey := os.Getenv("OPENROUTER_API_KEY")
+	apiKey := os.Getenv("ZEROROUTER_API_KEY")
 	if apiKey == "" {
-		t.Skip("OPENROUTER_API_KEY is not set")
+		t.Skip("ZEROROUTER_API_KEY is not set")
 	}
-	c := New(apiKey, "openrouter/free", "https://opengym2.up.railway.app")
+	c := New(apiKey, "auto", "https://opengym2.up.railway.app")
 	text, err := c.Chat(t.Context(), []Message{
 		{Role: "system", Content: "Suggest conservative strength-training adjustments using the response schema."},
 		{Role: "user", Content: "Routine: squat 3x5 at 100 lb. Recent result: completed every rep."},

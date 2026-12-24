@@ -129,4 +129,4 @@ pw close; kill $API $CONVEX $GARMIN; pkill -f "${D:?}/.cache/convex"; sleep 2; l
 
 ## Report
 
-Give each command with its exit code or page text, what you broke, and any error in the logs. Say that sign-in, Garmin's API and the token broker were faked and Convex was local. Report as not checked: a real watch sync, `next_workout_suggestion` (needs an OpenRouter key), push notifications, and Android unless you ran its e2e suite.
+Give each command with its exit code or page text, what you broke, and any error in the logs. Say that sign-in, Garmin's API and the token broker were faked and Convex was local. Report as not checked: a real watch sync, `next_workout_suggestion` (needs an ZeroRouter key), push notifications, and Android unless you ran its e2e suite.

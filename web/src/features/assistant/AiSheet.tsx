@@ -62,7 +62,7 @@ export function AiPlan({ close }: AiPlanProps) {
 
       if (!status.enabled) {
         throw new Error(
-          t("ai.missingKeyError", "This instance has no AI key configured (OPENROUTER_API_KEY)."),
+          t("ai.missingKeyError", "This instance has no AI key configured (ZEROROUTER_API_KEY)."),
         );
       }
 

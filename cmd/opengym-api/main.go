@@ -142,7 +142,7 @@ func wire(cfg config.Config) (*app, error) {
 		Sess:     sess,
 		Push:     pushSvc,
 		Presence: presence.New(),
-		AI:       ai.New(cfg.OpenRouterKey, cfg.OpenRouterModel, cfg.Origin),
+		AI:       ai.New(cfg.ZeroRouterKey, cfg.ZeroRouterModel, cfg.Origin),
 		OAuth:    oauth.New(cfg, st, sess),
 		Garmin:   garminService,
 	}

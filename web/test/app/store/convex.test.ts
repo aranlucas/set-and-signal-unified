@@ -95,6 +95,25 @@ describe("Convex training authority", () => {
     });
   });
 
+  it("reports the revision before and after a save, and nothing for a replay", async () => {
+    const { alice, browser } = setup();
+    await alice.mutation(api.training.replace, { state: '{"restSec":90}', expected: null });
+    const before = (await alice.query(api.training.summary, {})).lastSync;
+
+    const edit = {
+      operationId: "rest-1",
+      changes: [{ key: "field/restSec", expected: "90", value: "120" }],
+    };
+
+    const saved = await browser.mutation(api.training.commit, edit);
+    const after = (await alice.query(api.training.summary, {})).lastSync;
+
+    expect(saved).toEqual({ previous: before, revision: after });
+    expect(after).toBeGreaterThan(before ?? 0);
+    // Other devices may have written since the first attempt, so the browser must download.
+    expect(await browser.mutation(api.training.commit, edit)).toBeNull();
+  });
+
   it("rejects an offline workout expressed in an earlier profile unit", async () => {
     const { alice, browser } = setup();
     await alice.mutation(api.training.replace, {

@@ -31,6 +31,12 @@ import (
 // Var only so tests can shrink it.
 var reminderInterval = 10 * time.Second
 
+// reminderRecheck is the age at which a cached plan is checked again. The
+// training backend owns the plan, so changes only show up by asking. On a 10s
+// tick this means a check about every 50s, so a reminder set for the next
+// minute normally still fires.
+const reminderRecheck = 45 * time.Second
+
 // vapidKeys mirrors web-push's generateVAPIDKeys() JSON as persisted to
 // $DATA_DIR/vapid.json (server.js lines 60–63).
 type vapidKeys struct {
@@ -75,10 +81,14 @@ type Service struct {
 	// send is the seam between Service and the actual push delivery so tests
 	// can capture or stub requests. The default posts via webpush-go with
 	// urgency high.
-	send func(sub store.PushSub, payload []byte) error
+	send func(sub store.PushSub, payload []byte, ttl int) error
 
 	mu     sync.Mutex
 	timers map[string]*time.Timer // userId -> pending rest timer
+
+	// plans caches each subscribed user's reminder inputs between ticks.
+	// Only reminderTick touches it.
+	plans map[string]*cachedPlan
 }
 
 // New loads $DATA_DIR/vapid.json or generates it once (mode 0600), mirroring
@@ -119,6 +129,7 @@ func New(dataDir string, st *store.Store, subject string) (*Service, error) {
 		log:        log.New(os.Stderr, "push: ", log.LstdFlags|log.Lmsgprefix),
 		httpClient: &http.Client{Timeout: 30 * time.Second},
 		timers:     map[string]*time.Timer{},
+		plans:      map[string]*cachedPlan{},
 	}
 	p.send = p.deliver
 	return p, nil
@@ -134,7 +145,11 @@ func (p *Service) PublicKey() string { return p.pub }
 // otherwise send "TTL: 0" = deliver-or-discard.)
 const messageTTL = 2419200 // seconds; matches web-push's JS default
 
-func (p *Service) deliver(sub store.PushSub, payload []byte) error {
+// restTTL drops a rest alert that could not be delivered in time: "rest over"
+// is noise once the phone reconnects after the session.
+const restTTL = 300 // seconds
+
+func (p *Service) deliver(sub store.PushSub, payload []byte, ttl int) error {
 	resp, err := webpush.SendNotification(payload, &webpush.Subscription{
 		Endpoint: sub.Endpoint,
 		Keys:     webpush.Keys{Auth: sub.Auth, P256dh: sub.P256DH},
@@ -143,7 +158,7 @@ func (p *Service) deliver(sub store.PushSub, payload []byte) error {
 		VAPIDPublicKey:  p.pub,
 		VAPIDPrivateKey: p.priv,
 		Urgency:         webpush.UrgencyHigh,
-		TTL:             messageTTL,
+		TTL:             ttl,
 		// webpush-go falls back to an http.Client with no timeout, so one
 		// hung push endpoint would stall handlers and the reminder loop
 		// forever. Bound every send.
@@ -164,6 +179,10 @@ func (p *Service) deliver(sub store.PushSub, payload []byte) error {
 // SendTo delivers {title, body, tag} to every subscription owned by uid,
 // pruning subscriptions the push service reports gone (404/410).
 func (p *Service) SendTo(uid, title, body, tag string) {
+	p.sendWithTTL(uid, title, body, tag, messageTTL)
+}
+
+func (p *Service) sendWithTTL(uid, title, body, tag string, ttl int) {
 	subs, err := p.st.SubsByUser(uid)
 	if err != nil {
 		p.log.Printf("list subs for %s: %v", uid, err)
@@ -174,7 +193,7 @@ func (p *Service) SendTo(uid, title, body, tag string) {
 		return
 	}
 	for _, sub := range subs {
-		err := p.send(sub, payload)
+		err := p.send(sub, payload, ttl)
 		if err == nil {
 			continue
 		}
@@ -210,7 +229,7 @@ func (p *Service) ScheduleRestTimer(uid string, sec int) {
 		}
 		delete(p.timers, uid)
 		p.mu.Unlock()
-		p.SendTo(uid, "Rest over 💪", "Time for your next set.", "rest-timer")
+		p.sendWithTTL(uid, "Rest over 💪", "Time for your next set.", "rest-timer", restTTL)
 	})
 	p.timers[uid] = timer
 }
@@ -225,18 +244,10 @@ func (p *Service) CancelRestTimer(uid string) {
 	}
 }
 
-// nowResult carries the injected clock reading of RunReminderLoop: date as
-// YYYY-MM-DD, hhmm as HH:MM, both resolved in the user's own IANA zone. ok is
-// false when the zone is unknown — the user is skipped rather than guessed.
-type nowResult struct {
-	date string
-	hhmm string
-	ok   bool
-}
-
 // reminderState is the slice of the per-user state document the reminder loop
 // reads (same shape as the current frontend state contract).
 type reminderState struct {
+	Revision float64 `json:"_ts"`
 	Reminder *struct {
 		On   bool   `json:"on"`
 		TZ   string `json:"tz"`
@@ -301,13 +312,15 @@ func knownRoutineIDs(s *reminderState) map[string]bool {
 	return ids
 }
 
+// decodeReminderState keeps the revision of a plan it rejects, so an invalid
+// plan is reported once per change instead of being read again on every tick.
 func decodeReminderState(raw jsontext.Value) (reminderState, error) {
 	var s reminderState
 	if err := json.Unmarshal(raw, &s); err != nil {
-		return reminderState{}, err
+		return reminderState{Revision: s.Revision}, err
 	}
 	if err := training.ValidateSchedule(s.Week, s.DayPlan); err != nil {
-		return reminderState{}, err
+		return reminderState{Revision: s.Revision}, err
 	}
 	if s.Week == nil {
 		s.Week = training.WeekSchedule{}
@@ -334,44 +347,89 @@ func (p *Service) RunReminderLoop(ctx context.Context, nowFn func(tz string) (da
 	}
 }
 
+// cachedPlan is a decoded reminderState and when it was last known current.
+type cachedPlan struct {
+	state   reminderState
+	checked time.Time
+}
+
+// dueDate returns the user's local date when their reminder is due this minute
+// and has not been sent today. An unknown zone is skipped rather than guessed.
+func (s *reminderState) dueDate(lastReminder string, nowFn func(tz string) (date, hhmm string, ok bool)) (string, bool) {
+	if s.Reminder == nil || !s.Reminder.On {
+		return "", false
+	}
+	date, hhmm, ok := nowFn(cmp.Or(s.Reminder.TZ, "UTC"))
+	return date, ok && s.Reminder.Time == hhmm && lastReminder != date
+}
+
+// refreshPlan brings the cached plan up to date. The hosted backend answers a
+// revision check in about 100 bytes, so the full history is read only after it
+// changed.
+func (p *Service) refreshPlan(uid string) (*cachedPlan, error) {
+	plan := p.plans[uid]
+	if plan != nil && p.st.Training != nil {
+		summary, err := p.st.Training.Summary(uid)
+		if err != nil {
+			return nil, fmt.Errorf("check revision: %w", err)
+		}
+		// Convex sends integral numbers as floats and null before the first write.
+		var revision float64
+		if err := json.Unmarshal(summary.LastSync, &revision); err != nil {
+			return nil, fmt.Errorf("parse revision: %w", err)
+		}
+		if revision == plan.state.Revision {
+			plan.checked = time.Now()
+			return plan, nil
+		}
+	}
+	raw, err := p.st.ReadState(uid)
+	if err != nil {
+		return nil, fmt.Errorf("read state: %w", err)
+	}
+	state, err := decodeReminderState(raw)
+	plan = &cachedPlan{state: state, checked: time.Now()}
+	p.plans[uid] = plan
+	if err != nil {
+		return nil, fmt.Errorf("parse state: %w", err)
+	}
+	return plan, nil
+}
+
 func (p *Service) reminderTick(nowFn func(tz string) (date, hhmm string, ok bool)) {
 	users, err := p.st.Users()
 	if err != nil {
 		p.log.Printf("list users: %v", err)
 		return
 	}
-	for i := range users {
-		user := users[i]
+	for _, user := range users {
 		hasSub, err := p.st.AnySubFor(user.ID)
 		if err != nil {
 			p.log.Printf("subs check %s: %v", user.ID, err)
 			continue
 		}
 		if !hasSub {
+			delete(p.plans, user.ID)
 			continue
 		}
-		raw, err := p.st.ReadState(user.ID)
+		if plan := p.plans[user.ID]; plan != nil && time.Since(plan.checked) < reminderRecheck {
+			if _, due := plan.state.dueDate(user.LastReminder, nowFn); !due {
+				continue
+			}
+		}
+		// Only a plan checked in this tick may send: the workout may just have
+		// been logged. A failed check is retried on the next tick.
+		plan, err := p.refreshPlan(user.ID)
 		if err != nil {
-			p.log.Printf("read state %s: %v", user.ID, err)
+			p.log.Printf("reminder plan %s: %v", user.ID, err)
 			continue
 		}
-		s, err := decodeReminderState(raw)
-		if err != nil {
-			p.log.Printf("parse state %s: %v", user.ID, err)
+		s := &plan.state
+		date, due := s.dueDate(user.LastReminder, nowFn)
+		if !due {
 			continue
 		}
-		if s.Reminder == nil || !s.Reminder.On {
-			continue
-		}
-		date, hhmm, ok := nowFn(cmp.Or(s.Reminder.TZ, "UTC"))
-		now := nowResult{date: date, hhmm: hhmm, ok: ok}
-		if !ok || s.Reminder.Time != now.hhmm {
-			continue
-		}
-		if user.LastReminder == now.date {
-			continue
-		}
-		rid := effectiveRoutineId(&s, now.date)
+		rid := effectiveRoutineId(s, date)
 		if rid == "" {
 			continue // rest day — nothing planned
 		}
@@ -382,7 +440,7 @@ func (p *Service) reminderTick(nowFn func(tz string) (date, hhmm string, ok bool
 				break
 			}
 		}
-		if err := p.st.SetLastReminder(user.ID, now.date); err != nil {
+		if err := p.st.SetLastReminder(user.ID, date); err != nil {
 			p.log.Printf("set last_reminder %s: %v", user.ID, err)
 			continue
 		}

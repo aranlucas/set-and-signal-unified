@@ -401,7 +401,7 @@ const snapshotRef = makeFunctionReference<"query", Record<string, never>, unknow
   "training:snapshot",
 );
 
-const commitRef = makeFunctionReference<"mutation", CommitInput, null>("training:commit");
+const commitRef = makeFunctionReference<"mutation", CommitInput, unknown>("training:commit");
 
 const snapshotSchema = z.nullable(hostedDocumentSchema);
 

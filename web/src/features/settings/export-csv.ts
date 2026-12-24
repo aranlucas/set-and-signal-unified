@@ -3,6 +3,7 @@
 // on every row so any importer can reconstruct the log. Weight is exported in the
 // profile's unit and labelled in the header (`weight_kg` / `weight_lb`) — importing
 // apps convert on their side, so no silent unit rewriting happens here.
+import { isoOf } from "@/shared/lib/format";
 import type { AppState } from "@/shared/lib/types";
 
 type CsvCell = string | number | null | undefined;
@@ -46,6 +47,12 @@ export function workoutsToCsv(
   const lines = [header.join(",")];
 
   for (const workout of state.workouts) {
+    const start = new Date(workout.start);
+
+    // Retain the logged day for backdated sessions without a matching clock time.
+    const date =
+      isoOf(start) === workout.d ? workout.d + " " + start.toTimeString().slice(0, 8) : workout.d;
+
     const workoutNotes = workout.note || "";
 
     for (const entry of workout.entries) {
@@ -65,7 +72,7 @@ export function workoutsToCsv(
           // speed rides along in notes rather than being invented into the wrong column.
           lines.push(
             [
-              workout.d,
+              date,
               workout.name,
               hms(workout.end - workout.start),
               name,
@@ -92,7 +99,7 @@ export function workoutsToCsv(
         const effortNote = isWarmup ? "warm-up" : "";
         lines.push(
           [
-            workout.d,
+            date,
             workout.name,
             hms(workout.end - workout.start),
             name,

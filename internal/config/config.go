@@ -18,7 +18,7 @@ type Config struct {
 	PublicURL                      string
 	AdminSubs                      []string
 	SessionDays                    int
-	OpenRouterKey, OpenRouterModel string
+	ZeroRouterKey, ZeroRouterModel string
 	DBPath                         string
 	ConvexURL                      string
 	GarminIssuer, GarminResource   string
@@ -65,8 +65,8 @@ func Load() Config {
 		RPName:          env("RP_NAME", "Set & Signal"),
 		AdminSubs:       adminSubs,
 		SessionDays:     sessionDays,
-		OpenRouterKey:   os.Getenv("OPENROUTER_API_KEY"),
-		OpenRouterModel: env("OPENROUTER_MODEL", "openrouter/free"),
+		ZeroRouterKey:   os.Getenv("ZEROROUTER_API_KEY"),
+		ZeroRouterModel: env("ZEROROUTER_MODEL", "auto"),
 
 		SharedClientID: os.Getenv("SHARED_AUTH_CLIENT_ID"), SharedClientSecret: os.Getenv("SHARED_AUTH_CLIENT_SECRET"),
 	}

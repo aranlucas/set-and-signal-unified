@@ -6,7 +6,7 @@ import { registerCustom } from "@/domain/exercises/exercise-registry.js";
 import { DEMO, DEMO_SEEDED } from "@/shared/lib/demo.js";
 import { MOBILE, nativeLoad, nativeSave, syncReminder } from "@/shared/lib/mobile.js";
 import { DEFAULT_APP_STATE } from "@/domain/training/default-state.js";
-import type { AppState, StoreState, User } from "@/shared/lib/types.js";
+import type { ActiveWorkout, AppState, StoreState, User } from "@/shared/lib/types.js";
 import { parseStoredState, parseUser } from "@/shared/lib/schemas.js";
 
 const STATE_STORAGE_KEY = "gym_state_v1";
@@ -19,6 +19,17 @@ export const DEFAULT_STATE = DEFAULT_APP_STATE;
 // in-memory drafts so updates do not serialize and parse the entire profile on
 // every keystroke; JSON.stringify remains at the actual persistence/API edges.
 const cloneValue = <T>(value: T): T => structuredClone(value);
+
+/** The login saved in this browser, which another tab may have changed. */
+export function storedUser() {
+  try {
+    const rawUser = localStorage.getItem(USER_STORAGE_KEY);
+
+    return rawUser ? parseUser(JSON.parse(rawUser)) : null;
+  } catch {
+    return null;
+  }
+}
 
 function loadState(): AppState {
   try {
@@ -50,6 +61,7 @@ export const hasData = (appState: Partial<AppState>) =>
 
 interface StoreActions {
   update: (mutate: (draft: AppState) => void, push?: boolean) => void;
+  updateActive: (mutate: (draft: ActiveWorkout) => void) => void;
   replaceState: (nextState: AppState, push?: boolean) => void;
   setGuest: (isGuest: boolean) => void;
   setUser: (user: User | null) => void;
@@ -157,15 +169,7 @@ export const useStore = create<Store>()((set, get) => {
 
       return savedState;
     })(),
-    user: (() => {
-      try {
-        const rawUser = localStorage.getItem(USER_STORAGE_KEY);
-
-        return rawUser ? parseUser(JSON.parse(rawUser)) : null;
-      } catch {
-        return null;
-      }
-    })(),
+    user: storedUser(),
     isGuest: localStorage.getItem("gym_guest") === "1",
     isReady: false,
     profileLoaded: (() => {
@@ -194,6 +198,19 @@ export const useStore = create<Store>()((set, get) => {
       const nextState = cloneValue(get().appState);
       mutate(nextState);
       persist(nextState, push);
+    },
+    // The active workout never syncs, so logging a set copies and saves only the
+    // workout. Everything else, the history above all, is shared by reference.
+    updateActive(mutate) {
+      const { appState } = get();
+
+      if (!appState.active) {
+        return;
+      }
+
+      const active = cloneValue(appState.active);
+      mutate(active);
+      persist({ ...appState, active }, false);
     },
     replaceState(nextState, push = false) {
       persist(cloneValue(nextState), push);
@@ -297,6 +314,8 @@ export const useStore = create<Store>()((set, get) => {
 
       syncUser = uid;
       const profileCache = parseStoredState(localStorage.getItem(`gym_cache:${uid}`));
+      // An up-to-date copy is never downloaded again, so its exercises register here.
+      registerCustom(profileCache?.customEx);
 
       if (profileCache) {
         set({
@@ -392,9 +411,9 @@ export const useStore = create<Store>()((set, get) => {
           const saved = await nativeLoad();
           const localState = get().appState;
 
-          if (saved && (!hasData(localState) || (saved._ts || 0) >= (localState._ts || 0))) {
+          if (saved && (saved._ts || 0) >= (localState._ts || 0)) {
             persist(Object.assign(cloneValue(DEFAULT_STATE), saved), false);
-          } else if (hasData(localState)) {
+          } else if (localState._ts || hasData(localState)) {
             void nativeSave(localState).catch(console.error); // first run after an update from a file-less version: seed the mirror
           }
 

@@ -296,11 +296,10 @@ export function mergePlan(
       // A bundle routine may carry no emoji; Routine types it required, but an absent glyph
       // is exactly what the original stored and every consumer renders nothing for it.
       emoji: routine.emoji || "",
-      ex: (routine.ex || []).map((exercise) =>
-        Object.assign(exercise, {
-          id: exerciseIdMap[exercise.id] || exercise.id,
-        }),
-      ),
+      ex: (routine.ex || []).map((exercise) => ({
+        ...exercise,
+        id: exerciseIdMap[exercise.id] || exercise.id,
+      })),
     };
 
     if (routine.prog) {

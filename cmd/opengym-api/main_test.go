@@ -26,7 +26,7 @@ func startApp(t *testing.T, webDist string) (string, *http.Client) {
 		Origin:          "http://localhost:8080",
 		RPName:          "Set & Signal",
 		SessionDays:     7,
-		OpenRouterModel: "test/model",
+		ZeroRouterModel: "test/model",
 	}
 	a, err := wire(cfg)
 	if err != nil {

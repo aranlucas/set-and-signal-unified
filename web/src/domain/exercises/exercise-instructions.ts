@@ -1,5 +1,5 @@
 import * as validation from "valibot";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { LANGUAGES, normalizeLanguage, type Language } from "@/i18n/languages";
 import { instructionShard } from "@/domain/exercises/instruction-shard";
 
@@ -118,18 +118,21 @@ export function preloadExerciseInstructions(language: string, exerciseId: string
   void loadExerciseInstructions(language, exerciseId).catch(() => {});
 }
 
+// Instructions the service worker already saved must open offline, so the query
+// may not wait for a connection.
+export const exerciseInstructionsQuery = (language: string, exerciseId: string) =>
+  queryOptions({
+    queryKey: ["exercise-instructions", normalizeLanguage(language), exerciseId],
+    queryFn: () => loadExerciseInstructions(normalizeLanguage(language), exerciseId),
+    networkMode: "always",
+  });
+
 export function useExerciseInstructions(
   language: string,
   exerciseId: string,
   enabled: boolean,
 ): LoadedExerciseInstructions | undefined {
-  const normalizedLanguage = normalizeLanguage(language);
-
-  const { data } = useQuery({
-    queryKey: ["exercise-instructions", normalizedLanguage, exerciseId],
-    queryFn: () => loadExerciseInstructions(normalizedLanguage, exerciseId),
-    enabled,
-  });
+  const { data } = useQuery({ ...exerciseInstructionsQuery(language, exerciseId), enabled });
 
   return enabled ? data : EMPTY_INSTRUCTIONS;
 }

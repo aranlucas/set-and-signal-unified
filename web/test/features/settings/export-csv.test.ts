@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { workoutsToCsv } from "@/features/settings/export-csv";
+import { mergeImport, parseWorkoutCSV } from "@/features/settings/import-csv";
+import { setsDone } from "@/domain/training/history";
+import { nextPrescription } from "@/domain/training/progression";
 import type { AppState, Workout } from "@/shared/lib/types";
 
 const nameOf = (id: string) => ({ sq: "Squat", run: "Treadmill" })[id] || id;
@@ -74,6 +77,74 @@ describe("workoutsToCsv", () => {
     expect(rows[0]).toContain("warm-up");
     // Quotes and commas are escaped
     expect(rows[1]).toContain('"felt strong, ""left"" shoulder fine"');
+  });
+
+  it("uses only converted working sets for load suggestions after a CSV round trip", () => {
+    const workout: Workout = {
+      id: "w3",
+      d: "2026-08-22",
+      start: 0,
+      end: 1_800_000,
+      routineId: null,
+      name: "Legs",
+      entries: [
+        {
+          id: "sq",
+          sets: [
+            { w: 110, r: 3, done: true, wu: true },
+            { w: 220, r: 5, done: true },
+            { w: 220, r: 5, done: true },
+          ],
+        },
+      ],
+      prs: [],
+      vol: 2200,
+    };
+
+    const csv = workoutsToCsv(state([workout], "lb"), nameOf);
+    const parsed = parseWorkoutCSV(csv, { unit: "kg" });
+
+    if ("error" in parsed) {
+      throw new Error(parsed.error);
+    }
+
+    const [imported] = parsed.workouts;
+    const [entry] = imported.entries;
+    const exWeights: AppState["exWeights"] = {};
+    mergeImport({ workouts: [], customEx: [], bodyweight: [], exWeights }, parsed);
+
+    const next = nextPrescription(
+      { workouts: parsed.workouts, unit: "kg" },
+      { id: entry.id, sets: 2, reps: 5, inc: 2.5 },
+    );
+
+    expect(entry.sets).toHaveLength(3);
+    expect(setsDone(imported)).toBe(2);
+    expect(imported.vol).toBeCloseTo(998);
+    expect(entry.topW).toBe(99.8);
+    expect(exWeights[entry.id].w).toBe(99.8);
+    expect(next).toMatchObject({ kind: "up", weight: 102.5 });
+  });
+
+  it("honors explicit set types and never seeds a load from warm-ups alone", () => {
+    const csv = [
+      "date,exercise_name,set_order,set_type,weight_kg,reps,notes",
+      "2026-08-22,Squat,1,warmup,40,5,",
+      "2026-08-22,Bench Press,1,normal,60,5,warm-up",
+    ].join("\n");
+
+    const parsed = parseWorkoutCSV(csv, { unit: "kg" });
+
+    if ("error" in parsed) {
+      throw new Error(parsed.error);
+    }
+
+    const [squat, bench] = parsed.workouts[0].entries;
+    const exWeights: AppState["exWeights"] = {};
+    mergeImport({ workouts: [], customEx: [], bodyweight: [], exWeights }, parsed);
+    expect(squat.topW).toBeNull();
+    expect(exWeights[squat.id]).toBeUndefined();
+    expect(exWeights[bench.id].w).toBe(60);
   });
 
   it("exports cardio sets as seconds with speed in notes", () => {
