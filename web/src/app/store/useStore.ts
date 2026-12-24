@@ -20,6 +20,17 @@ export const DEFAULT_STATE = DEFAULT_APP_STATE;
 // every keystroke; JSON.stringify remains at the actual persistence/API edges.
 const cloneValue = <T>(value: T): T => structuredClone(value);
 
+/** The login saved in this browser, which another tab may have changed. */
+export function storedUser() {
+  try {
+    const rawUser = localStorage.getItem(USER_STORAGE_KEY);
+
+    return rawUser ? parseUser(JSON.parse(rawUser)) : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadState(): AppState {
   try {
     const rawUser = localStorage.getItem(USER_STORAGE_KEY);
@@ -157,15 +168,7 @@ export const useStore = create<Store>()((set, get) => {
 
       return savedState;
     })(),
-    user: (() => {
-      try {
-        const rawUser = localStorage.getItem(USER_STORAGE_KEY);
-
-        return rawUser ? parseUser(JSON.parse(rawUser)) : null;
-      } catch {
-        return null;
-      }
-    })(),
+    user: storedUser(),
     isGuest: localStorage.getItem("gym_guest") === "1",
     isReady: false,
     profileLoaded: (() => {

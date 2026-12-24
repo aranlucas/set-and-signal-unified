@@ -31,8 +31,8 @@ floor; the second is a desktop where a plan, history or export is edited.
 
 - **Plan:** routines, weekly assignments, day overrides, curated starting plans,
   import/export, and [planning for equipment and time](session-planning.md).
-- **Workout:** check-in, working sets, warm-ups, rest timer, notes, progression,
-  resume after reload.
+- **Workout:** check-in, working sets, warm-ups, notes, progression, resume after
+  reload, and a rest timer that names the next set, its load and the plates per side.
 - **Record:** history, estimated 1RM, adherence, streaks, recovery, bodyweight,
   measurements.
 - **Library:** searchable exercise catalogue, details, custom exercises,

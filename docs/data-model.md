@@ -33,6 +33,12 @@ Valibot schemas for persisted and server data. Device-local drafts and server
 patches may contain a partial current state. Active workouts are excluded from
 hosted training records.
 
+When rest ends in the background, the server sends only a generic alert: it knows
+the rest duration, never the workout. The browser keeps one note about the next
+set in Cache Storage (`set-and-signal-rest`), and `sw.js` adds it to the alert.
+The note is cleared when rest stops or the signed-in account changes, and rest
+alerts expire after five minutes.
+
 ## Writes and conflicts
 
 Convex stores workouts, routines, custom exercises, and profile fields as
