@@ -43,7 +43,7 @@ type testEnv struct {
 func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 	return newTestEnvCfg(t, config.Config{
-		Port: "0", Origin: testOrigin, PublicURL: testOrigin, RPName: "Set & Signal", SessionDays: 90,
+		Port: "0", Origin: testOrigin, PublicURL: testOrigin, SessionDays: 90,
 	})
 }
 

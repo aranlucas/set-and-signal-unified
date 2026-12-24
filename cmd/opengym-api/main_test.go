@@ -24,7 +24,6 @@ func startApp(t *testing.T, webDist string) (string, *http.Client) {
 		DataDir:         tmp,
 		DBPath:          filepath.Join(tmp, "opengym.db"),
 		Origin:          "http://localhost:8080",
-		RPName:          "Set & Signal",
 		SessionDays:     7,
 		ZeroRouterModel: "test/model",
 	}
@@ -142,7 +141,6 @@ func TestEmbeddedFallback(t *testing.T) {
 		DataDir:     t.TempDir(),
 		DBPath:      filepath.Join(t.TempDir(), "opengym.db"),
 		Origin:      "http://localhost:8080",
-		RPName:      "Set & Signal",
 		SessionDays: 7,
 	}
 	a, err := wire(cfg)
