@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { QueryClient, onlineManager } from "@tanstack/react-query";
 import {
+  exerciseInstructionsQuery,
   instructionPackPath,
   loadExerciseInstructions,
 } from "@/domain/exercises/exercise-instructions";
@@ -32,6 +34,18 @@ describe("exercise instruction shards", () => {
 
   afterAll(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("opens saved instructions while the device is offline", async () => {
+    onlineManager.setOnline(false);
+
+    try {
+      const result = await new QueryClient().fetchQuery(exerciseInstructionsQuery("es", "1000"));
+
+      expect(result.language).toBe("es");
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("loads only the requested translated exercise", async () => {
