@@ -21,7 +21,7 @@ import * as validation from "valibot";
 
 import { EXDB, EXIDX } from "@/domain/exercises/exercises.js";
 import { uid } from "@/shared/lib/format.js";
-import type { SetFields } from "@/domain/training/history.js";
+import { sessionLoad, workoutVolume, type SetFields } from "@/domain/training/history.js";
 import type {
   AppState,
   BodyweightEntry,
@@ -43,7 +43,8 @@ type INDEXValue = { exact: Map<string, Id>; all: IndexEntry[] };
 
 type ParseWorkoutCSVProps = { unit?: Unit };
 
-type ByDateValue = {
+type Session = {
+  d: IsoDate;
   ex: Map<Id, RowSet[]>;
   name: string;
   start: number | null;
@@ -70,6 +71,7 @@ export type WorkoutsImport =
       kind: "workouts";
       source: string | null;
       workouts: Workout[];
+      dateOnlyIds: Set<Id>;
       customEx: CustomEx[];
       // distinct library exercises behind the matched rows — the summary calls this
       // "exercises matched", and counting rows there made three exercises read as five
@@ -578,37 +580,41 @@ const MON = new Map<string, number>(
 // eslint-disable-next-line anti-slop/no-unknown-parameters -- Import timestamps are untrusted; textValue validates scalar representation before date-pattern parsing returns a typed date or null.
 export function parseWhen(s: unknown): When | null {
   const v = textValue(s).trim();
-  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?/);
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
 
   if (m) {
-    return { d: `${m[1]}-${p2(m[2])}-${p2(m[3])}`, t: hm(m[4], m[5]) };
+    return { d: `${m[1]}-${p2(m[2])}-${p2(m[3])}`, t: hm(m[4], m[5], m[6]) };
   }
 
-  m = v.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2}))?/);
+  m = v.match(
+    /^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/,
+  );
 
   const dayFirstMonth = m ? MON.get(m[2].toLowerCase()) : undefined;
 
   if (m && dayFirstMonth) {
     return {
       d: `${m[3]}-${p2(dayFirstMonth)}-${p2(m[1])}`,
-      t: hm(m[4], m[5]),
+      t: hm(m[4], m[5], m[6]),
     };
   }
 
-  m = v.match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2}))?/);
+  m = v.match(
+    /^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/,
+  );
 
   const monthFirstMonth = m ? MON.get(m[1].toLowerCase()) : undefined;
 
   if (m && monthFirstMonth) {
     return {
       d: `${m[3]}-${p2(monthFirstMonth)}-${p2(m[2])}`,
-      t: hm(m[4], m[5]),
+      t: hm(m[4], m[5], m[6]),
     };
   }
 
   // Day-first when ambiguous: FitNotes/Strong/Hevy all write unambiguous dates, so a
   // bare numeric one came through a spreadsheet, and those are usually European.
-  m = v.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:[, ]+(\d{1,2}):(\d{2}))?/);
+  m = v.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:[, ]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
 
   if (m) {
     const [, a, b, y] = m;
@@ -620,14 +626,24 @@ export function parseWhen(s: unknown): When | null {
     const day = +a > 12 ? a : +b > 12 ? b : a;
     const mon = day === a ? b : a;
 
-    return { d: `${y}-${p2(mon)}-${p2(day)}`, t: hm(m[4], m[5]) };
+    return { d: `${y}-${p2(mon)}-${p2(day)}`, t: hm(m[4], m[5], m[6]) };
   }
 
   return null;
 }
 
-const hm = (h?: string, mi?: string) =>
-  h === undefined ? null : (parseInt(h, 10) || 0) * 3600000 + (parseInt(mi || "", 10) || 0) * 60000;
+const hm = (h?: string, mi = "0", sec = "0") =>
+  h === undefined ? null : (Number(h) * 3600 + Number(mi) * 60 + Number(sec)) * 1000;
+
+function localTime(d: IsoDate, offset: number) {
+  const date = new Date(d + "T00:00:00");
+
+  return date.setHours(0, 0, 0, offset);
+}
+
+function compareSessions(a: Workout, b: Workout) {
+  return a.d.localeCompare(b.d) || a.start - b.start;
+}
 
 /** "HH:MM:SS" · "MM:SS" · "90" -> minutes */
 function toMinutes(v: string | undefined): number {
@@ -676,9 +692,6 @@ const toKm = (v: string | undefined, unit: string | undefined) =>
 // it never reaches the stored set.
 type RowSet = SetFields & { done: boolean; u?: "" | Unit };
 
-// a cardio set carries neither field; the original read them as undefined → 0
-const fields = (s: LoggedSet): SetFields => s;
-
 /**
  * Read an export into workouts Set & Signal understands, WITHOUT touching state — the caller
  * shows the summary for confirmation first. Nothing here throws on a bad row: a history
@@ -718,7 +731,7 @@ export function parseWorkoutCSV(
 
   const resolved = new Map<string, Id | null>(); // exercise name -> dataset id | null, resolved once
 
-  const byDate = new Map<IsoDate, ByDateValue>();
+  const sessions = new Map<string, Session>();
 
   const created = new Map<string, CustomEx>();
   const unmatched = new Set<string>();
@@ -780,10 +793,6 @@ export function parseWorkoutCSV(
       continue;
     }
 
-    if (/warm/i.test(cell(r, "setType"))) {
-      warmups++;
-    }
-
     const key = keyOf(name);
     let id = resolved.get(key);
 
@@ -830,6 +839,14 @@ export function parseWorkoutCSV(
     // row with an RPE would have nowhere to put it. A set is kept on one scale, so a file
     // carrying both columns is read as RIR — the same precedence setLabel reads them back with.
     if (!isCardioRow) {
+      // Our Strong-style export marks warm-ups in notes. An explicit set type wins.
+      const setType = cell(r, "setType");
+
+      if (setType ? /warm/i.test(setType) : source === "Strong" && cell(r, "note") === "warm-up") {
+        set.wu = true;
+        warmups++;
+      }
+
       const rir = effortNum(cell(r, "rir"), true);
       const rpe = rir == null ? effortNum(cell(r, "rpe"), false) : null;
 
@@ -842,38 +859,44 @@ export function parseWorkoutCSV(
       }
     }
 
-    let day = byDate.get(when.d);
+    const sessionKey = `${when.d}/${when.t ?? "date-only"}`;
+    let session = sessions.get(sessionKey);
 
-    if (!day) {
-      day = {
+    if (!session) {
+      session = {
+        d: when.d,
         ex: new Map(),
         name: cell(r, "workoutName") || "",
         start: when.t,
         end: null,
       };
-      byDate.set(when.d, day);
+      sessions.set(sessionKey, session);
     }
 
-    if (!day.name) {
-      day.name = cell(r, "workoutName") || "";
+    if (!session.name) {
+      session.name = cell(r, "workoutName") || "";
     }
 
     if (map.endTime !== undefined) {
       const e = parseWhen(cell(r, "endTime"));
 
       if (e?.t != null) {
-        day.end = e.t;
+        session.end = localTime(e.d, e.t);
       }
-    } else if (map.time !== undefined && !map.seconds && reps) {
-      /* FitNotes' Time is per-set */
+    } else if (source === "Strong" && when.t !== null) {
+      const duration = cell(r, "time").match(/^(\d+):(\d{2}):(\d{2})$/);
+
+      if (duration) {
+        session.end = localTime(when.d, when.t) + (hm(duration[1], duration[2], duration[3]) ?? 0);
+      }
     }
 
-    const exerciseSets = day.ex.get(id);
+    const exerciseSets = session.ex.get(id);
 
     if (exerciseSets) {
       exerciseSets.push(set);
     } else {
-      day.ex.set(id, [set]);
+      session.ex.set(id, [set]);
     }
 
     sets++;
@@ -901,74 +924,69 @@ export function parseWorkoutCSV(
 
   const converted = (!!fileUnit && fileUnit !== unit) || mixedUnits;
 
-  const dates = [...byDate.keys()].toSorted();
+  const dateOnlyIds = new Set<Id>();
 
-  const workouts: Workout[] = dates.flatMap((d) => {
-    const day = byDate.get(d);
+  const workouts = [...sessions.values()]
+    .map((session): Workout => {
+      // rows carry either the cardio pair (min/speed) or w/r (+optional effort) by
+      // construction, so the widened arrays are runtime-guaranteed to hold LoggedSets
+      const entries = [...session.ex.entries()].map(([id, ss]): WorkoutEntry => {
+        // the transient unit marker is stripped here, before anything is stored
+        const convertedSets = ss.map(({ u, ...set }): LoggedSet => {
+          if (set.min !== undefined || set.speed !== undefined) {
+            return { done: set.done, min: set.min || 0, speed: set.speed || 0 };
+          }
 
-    if (!day) {
-      return [];
-    }
+          const repsSet: RepsSet = {
+            done: set.done,
+            w: set.w === undefined ? 0 : convRow({ ...set, u }),
+            r: set.r || 0,
+          };
 
-    // rows carry either the cardio pair (min/speed) or w/r (+optional effort) by
-    // construction, so the widened arrays are runtime-guaranteed to hold LoggedSets
-    const entries = [...day.ex.entries()].map(([id, ss]): WorkoutEntry => {
-      // the transient unit marker is stripped here, before anything is stored
-      const mx = Math.max(0, ...ss.map((s) => s.w || 0));
+          if (set.wu) {
+            repsSet.wu = true;
+          }
 
-      const convertedSets = ss.map(({ u, ...set }): LoggedSet => {
-        if (set.min !== undefined || set.speed !== undefined) {
-          return { done: set.done, min: set.min || 0, speed: set.speed || 0 };
-        }
+          if (set.rir != null) {
+            repsSet.rir = set.rir;
+          }
 
-        const repsSet: RepsSet = {
-          done: set.done,
-          w: set.w === undefined ? 0 : convRow({ ...set, u }),
-          r: set.r || 0,
-        };
+          if (set.rpe != null) {
+            repsSet.rpe = set.rpe;
+          }
 
-        if (set.rir != null) {
-          repsSet.rir = set.rir;
-        }
+          return repsSet;
+        });
 
-        if (set.rpe != null) {
-          repsSet.rpe = set.rpe;
-        }
-
-        return repsSet;
+        return { id, sets: convertedSets, topW: sessionLoad({ sets: convertedSets }) || null };
       });
 
-      return { id, sets: convertedSets, topW: mx || null };
-    });
+      const start = localTime(session.d, session.start ?? 18 * 3600000);
+      const id = "iw" + uid();
 
-    const base = new Date(d + "T00:00:00").getTime();
-    const start = base + (day.start ?? 18 * 3600000);
-    const end = day.end == null ? start : base + day.end;
+      if (session.start === null) {
+        dateOnlyIds.add(id);
+      }
 
-    const vol = entries.reduce(
-      (a, e) => a + e.sets.reduce((b, s) => b + (fields(s).w || 0) * (fields(s).r || 0), 0),
-      0,
-    );
-
-    return [
-      {
-        id: "iw" + uid(),
-        d,
+      return {
+        id,
+        d: session.d,
         start,
-        end: end > start ? end : start,
+        end: Math.max(start, session.end ?? start),
         routineId: null,
-        name: day.name || "Imported",
+        name: session.name || "Imported",
         entries,
         prs: [],
-        vol,
-      },
-    ];
-  });
+        vol: workoutVolume({ entries }),
+      };
+    })
+    .toSorted(compareSessions);
 
   return {
     kind: "workouts",
     source,
     workouts,
+    dateOnlyIds,
     customEx: [...created.values()],
     matched: new Set([...resolved.values()].filter(Boolean)).size,
     matchedSets: matched,
@@ -982,8 +1000,8 @@ export function parseWorkoutCSV(
     converted,
     rpeSets,
     rirSets,
-    from: dates[0] || null,
-    to: dates.at(-1) || null,
+    from: workouts[0]?.d ?? null,
+    to: workouts.at(-1)?.d ?? null,
   };
 }
 
@@ -1132,7 +1150,21 @@ export function parseImport(text: unknown, opts?: ParseImportProps): ParseResult
 
 /* --------------------------------------------------------------- merge ---- */
 
-/** Merge into state. Existing days win — importing twice never duplicates a workout. */
+type ParsedWorkouts = Extract<WorkoutsImport, { kind: "workouts" }>;
+
+const startKey = (w: Workout) => `${w.d}/${Math.floor(w.start / 1000)}`;
+
+// CSV timestamps have second precision. Legacy date-only rows cannot identify a
+// second session, so keep the existing workout on an occupied day.
+export function newWorkouts(existing: Workout[], parsed: ParsedWorkouts) {
+  const days = new Set(existing.map((w) => w.d));
+  const starts = new Set(existing.map(startKey));
+
+  return parsed.workouts.filter((w) =>
+    parsed.dateOnlyIds.has(w.id) ? !days.has(w.d) : !starts.has(startKey(w)),
+  );
+}
+
 export function mergeImport(
   state: Pick<AppState, "bodyweight" | "customEx" | "exWeights" | "workouts">,
   parsed: ParseResult,
@@ -1150,25 +1182,33 @@ export function mergeImport(
   }
 
   if ("kind" in parsed && parsed.kind === "workouts") {
-    const have = new Set(state.workouts.map((w) => w.d));
-    const fresh = parsed.workouts.filter((w) => !have.has(w.d));
+    const fresh = newWorkouts(state.workouts, parsed);
     const used = new Set(fresh.flatMap((w) => w.entries.map((e) => e.id)));
     const customs = parsed.customEx.filter((c) => used.has(c.id) && !EXIDX[c.id]);
     state.customEx = [...(state.customEx || []), ...customs];
-    state.workouts = [...state.workouts, ...fresh].toSorted((a, b) => (a.d < b.d ? -1 : 1));
+    state.workouts = [...state.workouts, ...fresh].toSorted(compareSessions);
 
-    // seed the weight suggestions from the newest imported set of each lift
-    for (const w of fresh) {
+    // A backfilled session must not replace a later load from the same day.
+    const imported = new Set(fresh.map((w) => w.id));
+
+    for (let i = state.workouts.length - 1; i >= 0 && used.size; i--) {
+      const w = state.workouts[i];
+
       for (const e of w.entries) {
-        const mx = Math.max(0, ...e.sets.map((s) => fields(s).w || 0), e.topW || 0);
+        if (!used.has(e.id)) {
+          continue;
+        }
+
+        const mx = sessionLoad(e);
 
         if (mx <= 0) {
           continue;
         }
 
+        used.delete(e.id);
         const cur = state.exWeights[e.id];
 
-        if (!cur || w.d >= cur.d) {
+        if (imported.has(w.id) && (!cur || w.d >= cur.d)) {
           state.exWeights[e.id] = { w: mx, d: w.d };
         }
       }

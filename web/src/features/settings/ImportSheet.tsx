@@ -4,7 +4,7 @@ import { useStore } from "@/app/store/useStore";
 import { fmtDate } from "@/shared/lib/format";
 import { effortOf } from "@/domain/training/history";
 import { toast } from "@/shared/lib/toast";
-import { mergeImport } from "@/features/settings/import-csv";
+import { mergeImport, newWorkouts } from "@/features/settings/import-csv";
 import type { ParseResult } from "@/features/settings/import-csv";
 import { Button } from "@/shared/ui/button";
 import { Grid } from "@/shared/components/Grid";
@@ -23,7 +23,7 @@ export function ImportSummary({ parsed, close }: ImportSummaryProps) {
 
   const have = isBW
     ? parsed.bodyweight.filter((b) => st.bodyweight.some((x) => x.d === b.d)).length
-    : parsed.workouts.filter((w) => st.workouts.some((x) => x.d === w.d)).length;
+    : parsed.workouts.length - newWorkouts(st.workouts, parsed).length;
 
   const fresh = (isBW ? parsed.bodyweight.length : parsed.workouts.length) - have;
 
@@ -180,7 +180,12 @@ function ImportNotes({ parsed, st, have }: ImportNotesProps) {
           )}
         </div>
       )}
-      {have > 0 && (
+      {!isBW && have > 0 && (
+        <div className="mb-2.5 text-sm text-muted-foreground">
+          {t("common.new", "New")} · {parsed.workouts.length - have} / {parsed.workouts.length}
+        </div>
+      )}
+      {isBW && have > 0 && (
         <div className="mb-2.5 text-sm leading-snug text-muted-foreground">
           {t(
             "import.daysAlreadyHaveDataHere",
