@@ -92,14 +92,14 @@ pnpm --dir web build
 
 `.env.example` lists every variable the Go API reads. The ones most people need:
 
-| Variable                                              | Why it matters                                                                 |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `CONVEX_URL`                                          | Required hosted training deployment.                                           |
-| `DATA_DIR` / `DB_PATH`                                | Persistent SQLite, session, push and signing-key storage.                      |
-| `PUBLIC_URL` / `ORIGIN`                               | Browser origin for callbacks and MCP; use a reachable HTTPS URL in production. |
-| `SHARED_AUTH_CLIENT_ID` / `SHARED_AUTH_CLIENT_SECRET` | Required confidential web client.                                              |
-| `ADMIN_SUBS`                                          | Comma-separated shared auth user IDs.                                          |
-| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL`             | Optional AI workout planning.                                                  |
+| Variable                                              | Why it matters                                                                                                    |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `CONVEX_URL`                                          | Required hosted training deployment.                                                                              |
+| `DATA_DIR` / `DB_PATH`                                | Persistent SQLite, session, push and signing-key storage.                                                         |
+| `PUBLIC_URL` / `ORIGIN`                               | Browser origin for callbacks and MCP; use a reachable HTTPS URL in production.                                    |
+| `SHARED_AUTH_CLIENT_ID` / `SHARED_AUTH_CLIENT_SECRET` | Required confidential web client.                                                                                 |
+| `ADMIN_SUBS`                                          | Comma-separated shared auth user IDs.                                                                             |
+| `ZEROROUTER_API_KEY` / `ZEROROUTER_MODEL`             | Optional AI workout planning. ZeroRouter keeps prompts and replies about 14 days; see [SECURITY.md](SECURITY.md). |
 
 ## Documentation
 

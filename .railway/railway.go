@@ -26,6 +26,19 @@ func Railway() railway.Project {
 		"build": map[string]any{
 			"builder":          "RAILPACK",
 			"buildEnvironment": "V3",
+			// Skip deploys for commits that only change CI workflows or Dependabot
+			// config. Railway applies negations only after a preceding include, and
+			// gitignore matching prunes a matched parent directory, so un-match
+			// .github itself, re-include its contents, then exclude the targets.
+			"watchPatterns": []string{
+				"**",
+				"!/.github/",
+				"/.github/**",
+				"!/.github/workflows/",
+				"!/.github/workflows/**",
+				"!/.github/dependabot.yml",
+				"!/.github/dependabot.yaml",
+			},
 		},
 		"deploy": map[string]any{
 			"runtime":                 "V2",
@@ -48,8 +61,8 @@ func Railway() railway.Project {
 		"env": map[string]any{
 			"DATA_DIR":                  "/data",
 			"CONVEX_URL":                "https://cheerful-peacock-198.convex.cloud",
-			"OPENROUTER_API_KEY":        railway.Preserve(),
-			"OPENROUTER_MODEL":          "openrouter/free",
+			"ZEROROUTER_API_KEY":        railway.Preserve(),
+			"ZEROROUTER_MODEL":          "auto",
 			"ORIGIN":                    publicOrigin,
 			"PUBLIC_URL":                publicOrigin,
 			"SHARED_AUTH_CLIENT_ID":     railway.Preserve(),

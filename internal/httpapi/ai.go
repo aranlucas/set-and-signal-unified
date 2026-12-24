@@ -25,7 +25,7 @@ const systemPrompt = "You are a strength coach planning the athlete's NEXT worko
 
 // GET /api/ai/status — no auth upstream; the login screen probes it.
 func (s *Server) aiStatus(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, aiStatusResponse{Enabled: s.aiEnabled(), Model: s.Cfg.OpenRouterModel})
+	writeJSON(w, http.StatusOK, aiStatusResponse{Enabled: s.aiEnabled(), Model: s.Cfg.ZeroRouterModel})
 }
 
 type aiStatusResponse struct {
@@ -62,7 +62,7 @@ func (s *Server) postAINextWorkout(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, code, errMsg)
 		return
 	}
-	writeJSON(w, http.StatusOK, aiNextWorkoutResponse{Suggestion: parsed, Model: s.Cfg.OpenRouterModel})
+	writeJSON(w, http.StatusOK, aiNextWorkoutResponse{Suggestion: parsed, Model: s.Cfg.ZeroRouterModel})
 }
 
 // nextWorkoutSuggestion is the pipeline shared by the HTTP route and the MCP
@@ -83,7 +83,7 @@ func (s *Server) nextWorkoutSuggestionMCP(ctx context.Context, digest training.M
 
 // nextWorkoutSuggestionJSON decodes and validates the provider response into the shared DTO.
 func (s *Server) nextWorkoutSuggestionJSON(ctx context.Context, raw []byte) (training.MCPSuggestionOutput, int, string) {
-	const unavailable = "AI planning is not configured on this instance (set OPENROUTER_API_KEY)"
+	const unavailable = "AI planning is not configured on this instance (set ZEROROUTER_API_KEY)"
 	if !s.aiEnabled() {
 		return training.MCPSuggestionOutput{}, http.StatusServiceUnavailable, unavailable
 	}
