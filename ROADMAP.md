@@ -5,6 +5,17 @@
 - Run the whole loop once for real: deploy this repository, connect a real Garmin account from the product, publish a reviewed workout, do it on a watch, and see the recorded sets come back into history. This has never been done.
 - Android: resolve a sync conflict on the phone, the way the web app does, instead of only reporting it and exporting a file.
 
+## Before production moves here
+
+The live service still deploys from [aranlucas/set-and-signal](https://github.com/aranlucas/set-and-signal). In order:
+
+1. **Sync again.** Port anything that repository gained after the commit in [the sync record](docs/set-and-signal-sync.md), then stop changing it.
+2. **Decide how to go back.** Both versions share one Convex deployment and one SQLite volume. This version can save records the old web app rejects (the `fivefold` progression) or drops when edited (Garmin activity links, recorded units), so switching back is not safe once people train here. Export Convex, back up `/data`, and rehearse restoring both.
+3. **Deploy Convex first.** Saves from this version send an operation ID, which the live Convex functions refuse. Check that the old web app still saves against the new functions before moving the API.
+4. **Check the settings.** Production needs `ZEROROUTER_API_KEY`, the shared sign-in client and `ADMIN_SUBS`, and every hosted user linked as in [docs/shared-auth.md](docs/shared-auth.md). Garmin defaults to the shared connector.
+5. **Move the Railway source.** `.railway/railway.go` still names the old repository. Change it, set `RAILWAY_TOKEN` and `RAILWAY_PRODUCTION_ENABLED`, and review the plan as in [.railway/README.md](.railway/README.md).
+6. **Try it on real services.** Never done for this version: the Garmin loop above, a push notification on a real phone, and a suggestion from ZeroRouter.
+
 ## Next
 
 - Web and Android: see sleep, HRV and resting heart rate from Garmin as charts next to training history, not only through the assistant.
@@ -17,9 +28,3 @@
 - Assistants: get an update event when Garmin adds detail to an activity already reported.
 - Assistants: get a reminder when a scheduled workout is due, and a note when it was not recorded.
 - Android: choose a lighter bar from presets.
-
-## Known bugs
-
-- Writes from the Go API (MCP tools, REST, workout import/finalize) go through Convex `training:replace`, which checks only that the state is an object. A record the web schema rejects then blocks the whole web snapshot, and every web device shows "Changes haven't synced".
-- Go validates the stored schedule on every load. One plan session with a non-`HH:MM` start or an over-long label (possible through web plan import) makes every Go operation fail for that user, including `/api/workout/finalize`, so the Android outbox retries forever.
-- Android falls back to an empty hosted profile (unit `lb`) when the profile fails to parse, for example on a routine with fractional `sets`, which Go accepts. A kg account then records loads about 2.2× off without an error, and its routine list goes empty.
