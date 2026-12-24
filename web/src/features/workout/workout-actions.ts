@@ -163,6 +163,10 @@ export function completeWorkout(): FinishSummaryPayload | null {
   }
 
   workout.vol = workoutVolume(workout);
+  // Progression scans the whole history but only replaces top-level fields, so it runs on
+  // a shallow copy: reading every past set through a draft is many times slower.
+  const progressed = { ...state, workouts: [...state.workouts, workout] };
+  applyWorkoutProgression(progressed, workout);
   updateAppState((draft) => {
     for (const entry of workout.entries) {
       const maxWeight = entry.sets.reduce(
@@ -179,9 +183,12 @@ export function completeWorkout(): FinishSummaryPayload | null {
       }
     }
 
-    draft.workouts.push(workout);
+    draft.workouts = progressed.workouts;
+    draft.routines = progressed.routines;
 
-    applyWorkoutProgression(draft, workout);
+    if (progressed.fivefoldNext) {
+      draft.fivefoldNext = progressed.fivefoldNext;
+    }
 
     draft.active = null;
   });

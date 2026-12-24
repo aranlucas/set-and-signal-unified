@@ -757,4 +757,55 @@ describe("downloading history only when needed", () => {
     expect(device.receive).toHaveBeenLastCalledWith(expect.objectContaining({ restSec: 100 }));
     await sync.close();
   });
+
+  it("does not treat a local default the server never stored as saved", async () => {
+    const device = await connectedDevice("alice");
+    const sync = await device.open();
+    // The app fills in defaults, so both sides of an edit carry fields the server lacks.
+    sync.enqueue({ restSec: 90, sound: true }, { restSec: 120, sound: true });
+    await sync.flush();
+    await sync.close();
+    const reopened = await device.open();
+    reopened.enqueue({ restSec: 120, sound: true }, { restSec: 120, sound: false });
+    await reopened.flush();
+    expect(await device.server.query(convexApi.training.snapshot, {})).toMatchObject({
+      restSec: 120,
+      sound: false,
+    });
+    await reopened.close();
+  });
+});
+
+const routine = (id: string, name: string) => ({ id, name, emoji: "dumbbell", ex: [] });
+
+describe("finding what an edit changed", () => {
+  const push = routine("push", "Push");
+  const pull = routine("pull", "Pull");
+  const legs = routine("legs", "Legs");
+
+  it("reports an edited, a removed and an added record beside untouched ones", () => {
+    const changes = changesBetween(
+      { restSec: 90, routines: [push, pull] },
+      { restSec: 90, routines: [{ ...push, name: "Press" }, legs] },
+    );
+
+    expect(changes.map(({ key }) => key).toSorted()).toEqual([
+      "order/routines",
+      "routines/legs",
+      "routines/pull",
+      "routines/push",
+    ]);
+    const byKey = new Map(changes.map((change) => [change.key, change]));
+    expect(JSON.parse(byKey.get("routines/push")?.value ?? "null")).toMatchObject({
+      name: "Press",
+    });
+    expect(byKey.get("routines/pull")?.value).toBeNull();
+    expect(byKey.get("order/routines")?.value).toBe('["push","legs"]');
+  });
+
+  it("reports only the order when records move", () => {
+    expect(changesBetween({ routines: [push, pull] }, { routines: [pull, push] })).toEqual([
+      { key: "order/routines", expected: '["push","pull"]', value: '["pull","push"]' },
+    ]);
+  });
 });

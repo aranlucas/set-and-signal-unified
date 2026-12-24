@@ -1,3 +1,4 @@
+import { produce } from "immer";
 import { create } from "zustand";
 import { TrainingSync, type SyncStatus, type SyncConflict } from "./training-sync";
 import { api, ApiError, getSession } from "@/shared/lib/api.js";
@@ -15,9 +16,8 @@ const USER_STORAGE_KEY = "gym_user@v1";
 
 export const DEFAULT_STATE = DEFAULT_APP_STATE;
 
-// AppState is a structured-cloneable JSON document. Use the platform clone for
-// in-memory drafts so updates do not serialize and parse the entire profile on
-// every keystroke; JSON.stringify remains at the actual persistence/API edges.
+// For copies that must share nothing with the original. Edits go through Immer
+// instead, which copies only what changed and shares the rest of the history.
 const cloneValue = <T>(value: T): T => structuredClone(value);
 
 /** The login saved in this browser, which another tab may have changed. */
@@ -99,12 +99,13 @@ export const useStore = create<Store>()((set, get) => {
     }, 800);
   };
 
-  const persist = (nextState: AppState, push = true) => {
+  const persist = (edited: AppState, push = true) => {
     const previous = get().appState;
+    let nextState = edited;
     registerCustom(nextState.customEx);
 
     if (MOBILE || DEMO || !get().user) {
-      nextState._ts = Date.now();
+      nextState = { ...edited, _ts: Date.now() };
       localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(nextState));
     } else {
       if (push) {
@@ -195,8 +196,10 @@ export const useStore = create<Store>()((set, get) => {
 
     // Mutate a draft of appState via producer fn, then persist + schedule sync.
     update(mutate, push = true) {
-      const nextState = cloneValue(get().appState);
-      mutate(nextState);
+      const nextState = produce(get().appState, (draft) => {
+        mutate(draft);
+      });
+
       persist(nextState, push);
     },
     // The active workout never syncs, so logging a set copies and saves only the

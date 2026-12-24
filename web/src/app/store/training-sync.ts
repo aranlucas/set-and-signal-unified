@@ -4,7 +4,10 @@ import { makeFunctionReference } from "convex/server";
 import { api } from "@/shared/lib/api";
 import { parseStoredState, type ParsedAppStatePatch } from "@/shared/lib/schemas";
 import type { AppState } from "@/shared/lib/types";
-import { joinState, splitState } from "@set-and-signal/training/state";
+import { canonical, joinState, splitState } from "@set-and-signal/training/state";
+
+/** Fields come from a parsed document or straight from an edit; both are valid state. */
+type SavedState = { [Field in keyof AppState]?: AppState[Field] | ParsedAppStatePatch[Field] };
 
 type CommitValue = { changes: Change[]; operationId?: string };
 
@@ -30,9 +33,40 @@ const summarySchema = v.object({ lastSync: v.nullable(v.number()) });
 
 const committedSchema = v.object({ previous: v.number(), revision: v.number() });
 
+// State is never edited in place, so a value both sides hold by reference is
+// unchanged. Encoding only the rest keeps an edit's cost independent of the history.
 export function changesBetween(before: Partial<AppState>, after: Partial<AppState>): Change[] {
-  const old = new Map(splitState(before).map((row) => [row.key, row.value]));
-  const next = new Map(splitState(after).map((row) => [row.key, row.value]));
+  const held = new Map(Object.entries(before));
+  const wanted = new Map(Object.entries(after));
+  const shared = new Set<unknown>();
+
+  for (const [field, value] of wanted) {
+    const previous = held.get(field);
+
+    if (previous === value) {
+      held.delete(field);
+      wanted.delete(field);
+    } else if (Array.isArray(previous) && Array.isArray(value)) {
+      const items = new Set<unknown>(previous);
+
+      for (const item of value) {
+        if (items.has(item)) {
+          shared.add(item);
+        }
+      }
+    }
+  }
+
+  // eslint-disable-next-line anti-slop/no-unknown-parameters -- Matches the canonical codec it stands in for.
+  const encode = (item: unknown) => (shared.has(item) ? "" : canonical(item));
+
+  const old = new Map(
+    splitState(Object.fromEntries(held), encode).map((row) => [row.key, row.value]),
+  );
+
+  const next = new Map(
+    splitState(Object.fromEntries(wanted), encode).map((row) => [row.key, row.value]),
+  );
 
   return [...new Set([...old.keys(), ...next.keys()])].flatMap((key) => {
     const expected = old.get(key) ?? null;
@@ -40,6 +74,13 @@ export function changesBetween(before: Partial<AppState>, after: Partial<AppStat
 
     return expected === value ? [] : [{ key, expected, value }];
   });
+}
+
+/** The app state field a record belongs to: `order/workouts` and `workouts/w1` are both `workouts`. */
+function fieldOf(key: string) {
+  const [kind = "", name = ""] = key.split("/", 2);
+
+  return kind === "field" || kind === "order" ? name : kind;
 }
 
 async function credentials(uid: string) {
@@ -106,6 +147,8 @@ export class TrainingSync {
   private closed = false;
   private queue: Change[][];
   private known = new Map<string, string>();
+  // The same records as `known`, as the state the app already holds.
+  private state: SavedState = {};
   // The server revision `known` was built on. Undefined forces a download.
   private revision: number | undefined;
   // The newest revision the server has announced.
@@ -113,13 +156,13 @@ export class TrainingSync {
   private flushing: Promise<void> | undefined;
   private readonly key: string;
   private readonly uid: string;
-  private readonly receive: (state: ParsedAppStatePatch) => void;
+  private readonly receive: (state: SavedState) => void;
   private readonly failed: (cause: unknown) => void;
   private readonly status: (status: SyncStatus) => void;
   private readonly dependencies: TrainingSyncDependencies;
   constructor(
     uid: string,
-    receive: (state: ParsedAppStatePatch) => void,
+    receive: (state: SavedState) => void,
     failed: (cause: unknown) => void,
     status: (status: SyncStatus) => void = () => {},
     dependencies: TrainingSyncDependencies = defaultDependencies,
@@ -141,7 +184,8 @@ export class TrainingSync {
 
     this.key = `gym_pending_convex:${uid}`;
     const cached = parseStoredState(localStorage.getItem(`gym_cache:${uid}`));
-    this.known = new Map(splitState(cached ?? {}).map((row) => [row.key, row.value]));
+    this.state = cached ?? {};
+    this.known = new Map(splitState(this.state).map((row) => [row.key, row.value]));
     // Pending edits shown before they are saved are cached with revision 0.
     this.revision = cached?._ts || undefined;
     this.queue = readQueue(this.key);
@@ -176,7 +220,11 @@ export class TrainingSync {
     );
 
     if (state) {
+      this.state = state;
       this.receive(state);
+    } else {
+      // `state` lacks these edits, so only a download can bring it up to date.
+      this.revision = undefined;
     }
   }
   async start() {
@@ -259,6 +307,7 @@ export class TrainingSync {
   private accept(value: unknown) {
     if (value === null) {
       this.known.clear();
+      this.state = {};
       this.receive({});
       this.revision = 0;
       this.problem = undefined;
@@ -274,6 +323,7 @@ export class TrainingSync {
     }
 
     this.known = new Map(splitState(state).map((row) => [row.key, row.value]));
+    this.state = state;
     this.receive(state);
     this.revision = state._ts;
     this.problem = undefined;
@@ -310,12 +360,30 @@ export class TrainingSync {
       return;
     }
 
+    const fields = new Set(changes.map(({ key }) => fieldOf(key)));
+
     if (
       !changes.some((change) => change.key === "field/unit") &&
       changes.some((change) => change.value !== null && /^(workouts|routines)\//.test(change.key))
     ) {
       const unit = this.known.get("field/unit") ?? null;
       changes.push({ key: "field/unit", expected: unit, value: unit });
+    }
+
+    // Only what changed: `after` also carries local defaults the server never stored,
+    // and caching those as saved would make the next edit to them conflict.
+    const values = new Map(Object.entries(after));
+
+    const edited: SavedState = Object.assign(
+      {},
+      this.state,
+      Object.fromEntries([...fields].map((field) => [field, values.get(field)])),
+    );
+
+    for (const field of fields) {
+      if (values.get(field) === undefined) {
+        Reflect.deleteProperty(edited, field);
+      }
     }
 
     // Throw before admitting the edit or advancing its baseline if storage rejects it.
@@ -329,6 +397,7 @@ export class TrainingSync {
       }
     }
 
+    this.state = edited;
     this.publish();
 
     if (this.client && !this.problem) {
@@ -414,12 +483,11 @@ export class TrainingSync {
         this.accept(value);
       }
     } else if (saved) {
-      this.accept(
-        joinState(
-          [...this.known].map(([key, value]) => ({ key, value })),
-          this.revision,
-        ),
-      );
+      // The server checked these edits against its own schema before storing them.
+      this.state = { ...this.state, _ts: this.revision };
+      this.receive(this.state);
+      this.problem = undefined;
+      this.publish();
     } else {
       this.problem = undefined;
       this.publish();
