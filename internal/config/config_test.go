@@ -10,11 +10,8 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("DATA_DIR", "")
 	t.Setenv("ORIGIN", "")
 	t.Setenv("PUBLIC_URL", "")
-	t.Setenv("RP_NAME", "")
 	t.Setenv("ADMIN_SUBS", "")
-	t.Setenv("SESSION_DAYS", "")
 	t.Setenv("ZEROROUTER_API_KEY", "")
-	t.Setenv("ZEROROUTER_MODEL", "")
 	t.Setenv("SHARED_AUTH_CLIENT_ID", "")
 	t.Setenv("SHARED_AUTH_CLIENT_SECRET", "")
 
@@ -25,7 +22,6 @@ func TestLoadDefaults(t *testing.T) {
 		DBPath:          "/data/opengym.db",
 		Origin:          "http://localhost:8080",
 		PublicURL:       "http://localhost:8080",
-		RPName:          "Set & Signal",
 		AdminSubs:       []string{},
 		SessionDays:     90,
 		ZeroRouterKey:   "",
@@ -42,34 +38,13 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("PORT", "8081")
 	t.Setenv("DATA_DIR", "/tmp/og")
 	t.Setenv("ORIGIN", "https://gym.example.com")
-	t.Setenv("RP_NAME", "MyGym")
-	t.Setenv("SESSION_DAYS", "7")
 	t.Setenv("ZEROROUTER_API_KEY", "sk-test")
-	t.Setenv("ZEROROUTER_MODEL", "openai/gpt-4o")
 
 	got := Load()
 	if got.Port != "8081" || got.DataDir != "/tmp/og" ||
 		got.Origin != "https://gym.example.com" || got.PublicURL != "https://gym.example.com" ||
-		got.RPName != "MyGym" ||
-		got.SessionDays != 7 || got.ZeroRouterKey != "sk-test" || got.ZeroRouterModel != "openai/gpt-4o" {
+		got.ZeroRouterKey != "sk-test" {
 		t.Fatalf("unexpected config: %+v", got)
-	}
-}
-
-func TestSessionDaysClamp(t *testing.T) {
-	cases := []struct {
-		env  string
-		want int
-	}{
-		{"0", 1},
-		{"-5", 1},
-		{"abc", 90},
-	}
-	for _, c := range cases {
-		t.Setenv("SESSION_DAYS", c.env)
-		if got := Load().SessionDays; got != c.want {
-			t.Errorf("SESSION_DAYS=%q → %d, want %d", c.env, got, c.want)
-		}
 	}
 }
 

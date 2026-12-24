@@ -5,14 +5,20 @@ package config
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
+)
+
+const (
+	// sessionDays is the session cookie lifetime.
+	sessionDays = 90
+	// zeroRouterModel lets ZeroRouter pick the model.
+	zeroRouterModel = "auto"
 )
 
 // Config carries every runtime setting the server needs. Field names map 1:1
 // to upstream server.js variables (lines 13–33).
 type Config struct {
-	Port, DataDir, Origin, RPName string
+	Port, DataDir, Origin string
 	// PublicURL is the externally reachable base URL of this API (no trailing
 	// slash). Used as the MCP resource origin. Defaults to Origin.
 	PublicURL                      string
@@ -37,13 +43,6 @@ func env(key, def string) string {
 func Load() Config {
 	dataDir := env("DATA_DIR", "/data")
 
-	sessionDays := 90
-	if n, err := strconv.Atoi(env("SESSION_DAYS", "")); err == nil && n >= 1 {
-		sessionDays = n
-	} else if err == nil {
-		sessionDays = 1 // clamp ≥ 1, matching Math.max(1, ...) upstream
-	}
-
 	adminSubs := []string{}
 	for s := range strings.SplitSeq(os.Getenv("ADMIN_SUBS"), ",") {
 		if s = strings.TrimSpace(s); s != "" {
@@ -62,11 +61,10 @@ func Load() Config {
 
 		Origin:          origin,
 		PublicURL:       strings.TrimRight(env("PUBLIC_URL", origin), "/"),
-		RPName:          env("RP_NAME", "Set & Signal"),
 		AdminSubs:       adminSubs,
 		SessionDays:     sessionDays,
 		ZeroRouterKey:   os.Getenv("ZEROROUTER_API_KEY"),
-		ZeroRouterModel: env("ZEROROUTER_MODEL", "auto"),
+		ZeroRouterModel: zeroRouterModel,
 
 		SharedClientID: os.Getenv("SHARED_AUTH_CLIENT_ID"), SharedClientSecret: os.Getenv("SHARED_AUTH_CLIENT_SECRET"),
 	}

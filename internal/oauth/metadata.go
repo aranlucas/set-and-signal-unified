@@ -15,7 +15,7 @@ func (s *Server) protectedResourceMetadata(w http.ResponseWriter, _ *http.Reques
 	}{
 		Resource: s.ResourceURI(), AuthorizationServers: []string{Issuer},
 		ScopesSupported:        []string{ScopeRead},
-		BearerMethodsSupported: []string{"header"}, ResourceName: s.Cfg.RPName,
+		BearerMethodsSupported: []string{"header"}, ResourceName: "Set & Signal",
 	})
 }
 
