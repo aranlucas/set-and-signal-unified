@@ -6,9 +6,12 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -640,4 +643,160 @@ func TestRestTimerDiscardsStaleCallback(t *testing.T) {
 			})
 		})
 	}
+}
+
+// ---------- reminder reads against the hosted training backend ----------
+
+// countingBackend stands in for Convex: revisions arrive as floats there, and
+// every read of either kind is a billed function call.
+type countingBackend struct {
+	store.TrainingBackend
+	doc                  map[string]any
+	revision             int64
+	snapshots, summaries int
+	summaryErr           error
+}
+
+func (b *countingBackend) ReadState(string) (jsontext.Value, error) {
+	b.snapshots++
+	doc := maps.Clone(b.doc)
+	doc["_ts"] = b.revision
+	return json.Marshal(doc)
+}
+
+func (b *countingBackend) Summary(string) (store.TrainingSummary, error) {
+	b.summaries++
+	if b.summaryErr != nil {
+		return store.TrainingSummary{}, b.summaryErr
+	}
+	return store.TrainingSummary{LastSync: jsontext.Value(fmt.Sprintf("%d.0", b.revision))}, nil
+}
+
+func newHostedHarness(t *testing.T, doc map[string]any) (*harness, *countingBackend) {
+	t.Helper()
+	h := newHarness(t)
+	h.addUser(t, "u1", "seam-u1")
+	h.fake.captureSeam(h.push)
+	backend := &countingBackend{doc: doc, revision: 1787000000000}
+	h.st.Training = backend
+	return h, backend
+}
+
+// tickFor drives the loop at its real cadence with a clock that follows
+// synctest time from 2026-08-24 (a Monday) at the given minute.
+func tickFor(h *harness, d time.Duration, startHHMM string) {
+	clock, _ := time.Parse("2006-01-02 15:04", "2026-08-24 "+startHHMM)
+	start := time.Now()
+	nowFn := func(string) (string, string, bool) {
+		now := clock.Add(time.Since(start))
+		return now.Format("2006-01-02"), now.Format("15:04"), true
+	}
+	for time.Since(start) < d {
+		h.push.reminderTick(nowFn)
+		time.Sleep(reminderInterval)
+	}
+}
+
+func TestReminderLoopReadsHistoryOnlyWhenItChanges(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, backend := newHostedHarness(t, reminderStateDoc("23:00"))
+		tickFor(h, time.Hour, "09:00")
+		if backend.snapshots != 1 {
+			t.Fatalf("an unchanged profile was read in full %d times in an hour, want 1", backend.snapshots)
+		}
+		if backend.summaries > 75 {
+			t.Fatalf("%d revision checks in an hour, want at most 75", backend.summaries)
+		}
+		backend.revision++
+		tickFor(h, time.Minute, "10:00")
+		if backend.snapshots != 2 {
+			t.Fatalf("a changed profile was read %d times in total, want 2", backend.snapshots)
+		}
+	})
+}
+
+func TestReminderLoopDoesNotRereadAnInvalidPlan(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		doc := reminderStateDoc("07:30")
+		doc["week"] = map[string]any{"9": []any{}}
+		h, backend := newHostedHarness(t, doc)
+		tickFor(h, time.Hour, "07:00")
+		if backend.snapshots != 1 || h.fake.count() != 0 {
+			t.Fatalf("invalid plan: %d full reads and %d reminders, want 1 and 0", backend.snapshots, h.fake.count())
+		}
+	})
+}
+
+func TestReminderHonorsEditsMadeJustBeforeItIsDue(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		edit func(map[string]any)
+		from string
+		want int
+	}{
+		{"workout logged", func(d map[string]any) {
+			d["workouts"] = []map[string]any{{"d": "2026-08-24", "routineId": "push"}}
+		}, "07:30", 0},
+		{"reminder switched off", func(d map[string]any) {
+			d["reminder"] = map[string]any{"on": false, "tz": "UTC", "time": "07:30"}
+		}, "07:30", 0},
+		{"reminder moved to the next minute", func(d map[string]any) {
+			d["reminder"] = map[string]any{"on": true, "tz": "UTC", "time": "07:31"}
+		}, "07:31", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				start := "07:30"
+				if tc.want == 1 {
+					start = "09:00"
+				}
+				h, backend := newHostedHarness(t, reminderStateDoc(start))
+				tickFor(h, 10*time.Second, "07:29") // caches the original plan
+				tc.edit(backend.doc)
+				backend.revision++
+				tickFor(h, time.Minute, tc.from)
+				if got := countTag(h.fake.all(), "day-reminder"); got != tc.want {
+					t.Fatalf("sent %d reminders, want %d", got, tc.want)
+				}
+			})
+		})
+	}
+}
+
+// The clock is read more than once per tick, so a minute can begin in between.
+func TestReminderNeverSendsAnUncheckedPlanWhenTheMinuteTurnsMidTick(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, backend := newHostedHarness(t, reminderStateDoc("07:30"))
+		tickFor(h, 10*time.Second, "07:29") // caches the original plan
+		backend.doc["reminder"] = map[string]any{"on": false, "tz": "UTC", "time": "07:30"}
+		backend.revision++
+		reads := 0
+		h.push.reminderTick(func(string) (string, string, bool) {
+			reads++
+			if reads == 1 {
+				return "2026-08-24", "07:29", true
+			}
+			return "2026-08-24", "07:30", true
+		})
+		if got := h.fake.count(); got != 0 {
+			t.Fatalf("sent %d reminders after the reminder was switched off", got)
+		}
+	})
+}
+
+func TestReminderRetriesWithinTheMinuteWhenTheBackendFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, backend := newHostedHarness(t, reminderStateDoc("07:30"))
+		tickFor(h, 10*time.Second, "07:29")
+		backend.summaryErr = errors.New("unavailable")
+		tickFor(h, 20*time.Second, "07:30")
+		if got := h.fake.count(); got != 0 {
+			t.Fatalf("sent %d reminders from an unverified plan", got)
+		}
+		backend.summaryErr = nil
+		tickFor(h, 30*time.Second, "07:30")
+		if got := countTag(h.fake.all(), "day-reminder"); got != 1 {
+			t.Fatalf("sent %d reminders after recovery, want 1", got)
+		}
+	})
 }

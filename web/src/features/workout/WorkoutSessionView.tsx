@@ -418,6 +418,7 @@ export function WorkoutSessionView({ activeWorkout, onComplete }: WorkoutSession
   const appState = useStore((state) => state.appState);
   const update = useStore((state) => state.update);
   const userId = useStore((state) => state.user?.id);
+  const updateActive = useStore((state) => state.updateActive);
   const startRest = useWorkoutTimer((state) => state.startRest);
   const stopRest = useWorkoutTimer((state) => state.stopRest);
   const stopWork = useWorkoutTimer((state) => state.stopWork);
@@ -457,7 +458,7 @@ export function WorkoutSessionView({ activeWorkout, onComplete }: WorkoutSession
       unit,
       units,
       unitIndex: unitIdx,
-      update,
+      updateActive,
       startRest,
       stopRest,
       setWorkoutSheet,
@@ -576,10 +577,8 @@ export function WorkoutSessionView({ activeWorkout, onComplete }: WorkoutSession
               units={units}
               currentUnit={unitIdx}
               onSelect={(entryIndex) =>
-                update((state) => {
-                  if (state.active) {
-                    state.active.cur = entryIndex;
-                  }
+                updateActive((active) => {
+                  active.cur = entryIndex;
                 })
               }
             />
@@ -654,6 +653,7 @@ function WorkoutActions({
   requestFinish,
 }: WorkoutActionsProps) {
   const { t } = useTranslation();
+  const updateActive = useStore((state) => state.updateActive);
 
   return (
     <SpaceBetween size="s" className="pt-3 pb-10">
@@ -662,10 +662,8 @@ function WorkoutActions({
           className="w-0 flex-1 shrink"
           disabled={unitIdx <= 0}
           onClick={() =>
-            update((s) => {
-              if (s.active) {
-                s.active.cur = units[unitIdx - 1][0];
-              }
+            updateActive((active) => {
+              active.cur = units[unitIdx - 1][0];
             })
           }
         >
@@ -676,10 +674,8 @@ function WorkoutActions({
           className="w-0 flex-1 shrink"
           disabled={unitIdx < 0 || unitIdx >= units.length - 1}
           onClick={() =>
-            update((s) => {
-              if (s.active) {
-                s.active.cur = units[unitIdx + 1][0];
-              }
+            updateActive((active) => {
+              active.cur = units[unitIdx + 1][0];
             })
           }
         >
