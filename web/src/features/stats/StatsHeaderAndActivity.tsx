@@ -126,7 +126,7 @@ export function StatsHeaderAndActivity({ appState, onSheet }: StatsHeaderAndActi
             "Your training and what Garmin recorded, on the same dates",
           )}
           accessory="chevron"
-          onClick={() => void nav({ to: "/stats/recovery" })}
+          onClick={() => handleAction(nav({ to: "/stats/recovery" }))}
         />
       </Section>
     </>

@@ -20,6 +20,7 @@ import {
 } from "@set-and-signal/training/garmin-recording";
 import { useStore } from "@/app/store/useStore";
 import { garminStatusQuery } from "@/features/garmin/garmin-queries";
+import { handleAction } from "@/shared/lib/action";
 import { api, apiParsed } from "@/shared/lib/api";
 import { DEMO } from "@/shared/lib/demo";
 import { todayISO } from "@/shared/lib/format";
@@ -286,7 +287,10 @@ function GarminAccount({ userId }: GarminAccountProps) {
             />
           )}
           <LinkedRecordings workouts={state.workouts} failure={failure} />
-          <Button variant="outline" onClick={() => void navigate({ to: "/stats/recovery" })}>
+          <Button
+            variant="outline"
+            onClick={() => handleAction(navigate({ to: "/stats/recovery" }))}
+          >
             {t("recovery.open", "See sleep, HRV and resting heart rate")}
           </Button>
         </>

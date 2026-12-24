@@ -9,6 +9,7 @@ import { Header } from "@/shared/components/Header";
 import Icon from "@/shared/components/Icon";
 import { RouteBottomSheet } from "@/shared/components/RouteBottomSheet";
 import { useToday } from "@/shared/hooks/use-today";
+import { handleAction } from "@/shared/lib/action";
 import { ApiError } from "@/shared/lib/api";
 import { DEMO } from "@/shared/lib/demo";
 import { fmtDate } from "@/shared/lib/format";
@@ -51,7 +52,7 @@ export default function RecoveryTimelinePage() {
             variant="circle"
             className="size-11"
             aria-label={t("recovery.back", "Back to progress")}
-            onClick={() => void navigate({ to: "/stats" })}
+            onClick={() => handleAction(navigate({ to: "/stats" }))}
           >
             <Icon name="chevronLeft" />
           </Button>
@@ -89,7 +90,7 @@ export default function RecoveryTimelinePage() {
         onSelect={setSelected}
         onWorkout={setWorkout}
         onRetry={retry}
-        onOpenSettings={() => void navigate({ to: "/settings" })}
+        onOpenSettings={() => handleAction(navigate({ to: "/settings" }))}
       />
       <RouteBottomSheet
         open={workout !== null}
@@ -136,7 +137,7 @@ function useRecovery(userId: string | null, dates: readonly IsoDate[], end: IsoD
   });
 
   const retry = () => {
-    void (connected ? recovery : account).refetch().catch(console.error);
+    handleAction((connected ? recovery : account).refetch());
   };
 
   return { retry, status: recoveryStatus() };
