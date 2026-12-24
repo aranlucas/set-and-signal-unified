@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm run \"/^dev:(api|web)$/\"",
-    "dev:web": "API_TARGET=https://api.set-and-signal.localhost pnpm --dir web dev",
+    "dev:web": "varlock run --inject vars -- pnpm --dir web dev",
     "dev:api": "ORIGIN=https://set-and-signal.localhost DATA_DIR=\"$PWD/data\" varlock run --inject vars -- portless run --name api.set-and-signal go run ./cmd/opengym-api",
     "lint": "pnpm --dir web lint",
     "format": "pnpm --dir web format",
@@ -21,7 +21,7 @@
     "check:go": "go test -race ./... && go vet ./... && go fix -diff ./...",
     "check:railway": "cd .railway && go test ./... && go vet ./...",
     "dev:android": "pnpm --filter fivefold start",
-    "dev:garmin": "pnpm --filter garmin-mcp dev",
+    "dev:garmin": "varlock run --inject vars -- pnpm --filter garmin-mcp dev",
     "check:android": "pnpm --filter fivefold check",
     "check:garmin": "pnpm --filter garmin-api-codegen build && pnpm --filter garmin-api-codegen test && pnpm --filter garmin-mcp check",
     "build:android": "pnpm --filter fivefold build",
