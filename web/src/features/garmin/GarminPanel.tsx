@@ -518,7 +518,7 @@ function DailyActivities({
           variant="outline"
           className="mt-2 mr-2"
           disabled={loadingActivity}
-          onClick={() => void reviewActivity(id)}
+          onClick={() => handleAction(reviewActivity(id))}
         >
           {t("garmin.reviewActivity", "Review activity {{id}}", { id })}
         </Button>
