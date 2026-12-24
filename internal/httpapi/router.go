@@ -65,6 +65,7 @@ func Router(s *Server) http.Handler {
 	r.Get("/api/garmin/callback", s.garminCallback)
 	shared.Post("/api/garmin/disconnect", s.garminDisconnect)
 	shared.Get("/api/garmin/day", s.garminDay)
+	shared.Get("/api/garmin/recovery", s.garminRecovery)
 	shared.Get("/api/garmin/activity", s.garminActivity)
 	shared.Post("/api/garmin/workout", s.garminPublish)
 

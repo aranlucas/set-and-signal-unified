@@ -34,6 +34,10 @@ const Workout = lazyRouteComponent(() => import("@/features/workout/WorkoutPage"
 
 const Stats = lazyRouteComponent(() => import("@/features/stats/StatsPage"));
 
+const RecoveryTimeline = lazyRouteComponent(
+  () => import("@/features/recovery/RecoveryTimelinePage"),
+);
+
 const History = lazyRouteComponent(() => import("@/features/history/HistoryPage"));
 
 const Library = lazyRouteComponent(() => import("@/features/library/LibraryPage"));
@@ -114,6 +118,12 @@ const statsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/stats",
   component: Stats,
+});
+
+const recoveryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/stats/recovery",
+  component: RecoveryTimeline,
 });
 
 const historyRoute = createRoute({
@@ -232,6 +242,7 @@ const routeTree = rootRoute.addChildren([
   routineEditRoute,
   workoutRoute,
   statsRoute,
+  recoveryRoute,
   historyRoute,
   libraryRoute,
   settingsRoute,

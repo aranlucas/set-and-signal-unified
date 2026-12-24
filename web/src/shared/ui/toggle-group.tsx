@@ -49,7 +49,7 @@ function ToggleGroup({
       data-spacing={spacing}
       data-orientation={orientation}
       className={cn(
-        "group/toggle-group flex w-fit flex-row items-center gap-2 rounded-lg data-[size=sm]:rounded-md data-vertical:flex-col data-vertical:items-stretch",
+        "group/toggle-group flex w-fit flex-row items-center gap-2 rounded-lg data-[size=sm]:rounded-md data-[variant=column]:items-stretch data-[variant=column]:gap-0 data-vertical:flex-col data-vertical:items-stretch",
         className,
       )}
       {...props}

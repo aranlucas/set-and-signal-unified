@@ -18,7 +18,7 @@ The live service still deploys from [aranlucas/set-and-signal](https://github.co
 
 ## Next
 
-- Web and Android: see sleep, HRV and resting heart rate from Garmin as charts next to training history, not only through the assistant.
+- Android: see sleep, HRV and resting heart rate from Garmin as charts next to training history. The web app has this as the Recovery timeline; the numbers have not been checked against a real Garmin account yet.
 - Android: record timed and cardio routines from a web plan, not only strength routines.
 - Approve an assistant or the Android app once, instead of on every OAuth sign-in.
 - Assistants: get a morning recovery summary (sleep, HRV, resting heart rate) when it is ready, clearly labelled as received data, not a readiness score.

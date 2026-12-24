@@ -9,6 +9,7 @@ import type { EventOwner } from "./events/protocol";
 import { registerActivityTools, activityFit } from "./activity/mcp";
 import { garminActivityId } from "./activity/files";
 import { dayInput, getGarminDay } from "./day";
+import { getGarminRecovery, recoveryInput } from "./recovery";
 
 const result = (data: z.infer<ReturnType<typeof z.json>>) => {
   const output = {
@@ -122,6 +123,38 @@ export function createServer(
             {
               type: "text",
               text: "Garmin day data is unavailable. Check your connection and permissions in Auth and try again.",
+            },
+          ],
+        };
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_garmin_recovery",
+    {
+      description:
+        "Read received overnight sleep, overnight HRV and resting heart rate for a date range of at most 31 days, one row per calendar date. sleepSeconds is time asleep in the longest sleep episode (naps are not added); hrvMs is Garmin's last-night average in milliseconds; restingHeartRate is beats per minute. Sleep and HRV carry the date the user woke up. null means not received, never zero. availability is available, not_received, or permission_denied. No recovery score, advice, or inferred values. Source: Garmin Connect.",
+      inputSchema: recoveryInput,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (input, ctx) => {
+      try {
+        const permissions = await client.getPermissions(ctx.mcpReq.signal);
+
+        return result(await getGarminRecovery(store, input, permissions));
+      } catch {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Garmin recovery data is unavailable. Check your connection and permissions in Auth and try again.",
             },
           ],
         };

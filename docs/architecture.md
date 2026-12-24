@@ -95,6 +95,11 @@ connector.
   explicit publish approval, recorded-activity review and history association.
   The product MCP adds `get_garmin_day`, `get_garmin_activity` and
   `publish_garmin_workout`.
+- The web recovery timeline puts logged training and received sleep, overnight HRV
+  and resting heart rate on the same dates. `GET /api/garmin/recovery?start=&end=`
+  covers at most 31 of the user's local dates, and makes one `get_garmin_recovery`
+  call to the connector with that account's own grant. A missing value stays
+  `null`; nothing is stored in the product or written to the training log.
 - Publishing journals before each provider write and stores the created workout
   ID before scheduling. A repeated operation ID returns the same result. An
   ambiguous provider response stays `needs_review` and is never retried
@@ -113,7 +118,9 @@ Railpack installs the web workspace from the root lockfile, builds the SPA, and
 embeds `web/dist` into the Go binary (`railpack.json`). Runtime state lives under
 `/data`. Deploy order for a change that spans parts: Convex functions
 (`pnpm exec convex deploy` from `web`), then the Go API, then the Garmin Worker,
-then an Android build against that API.
+then an Android build against that API. When the API calls a connector tool that
+is new (as the recovery timeline does), deploy the Garmin Worker first; until then
+the page reports that Garmin data could not be loaded.
 
 ## Compatibility rules
 

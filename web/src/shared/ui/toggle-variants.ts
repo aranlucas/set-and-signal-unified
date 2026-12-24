@@ -8,11 +8,15 @@ export const toggleVariants = cva(
         default: "bg-transparent",
         outline:
           "border border-input bg-transparent shadow-xs hover:bg-accent hover:text-accent-foreground",
+        // One day across a stack of charts: a full-height band, tinted when it is the chosen day.
+        column:
+          "min-w-0 flex-1 self-stretch rounded-none bg-transparent hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:bg-primary/15",
       },
       size: {
         default: "h-9 px-3",
         sm: "h-8 px-2",
         lg: "h-10 px-3",
+        fill: "h-full p-0",
       },
     },
     defaultVariants: {

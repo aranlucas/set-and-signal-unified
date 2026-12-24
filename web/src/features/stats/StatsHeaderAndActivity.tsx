@@ -8,6 +8,7 @@ import Heatmap from "@/shared/components/Heatmap";
 import { Header } from "@/shared/components/Header";
 import Icon from "@/shared/components/Icon";
 import { Button } from "@/shared/ui/button";
+import { Row, Section } from "@/shared/components/layout";
 import { Grid } from "@/shared/components/Grid";
 import { MetricCard } from "@/shared/components/MetricCard";
 import type { AppState } from "@/shared/lib/types";
@@ -116,6 +117,18 @@ export function StatsHeaderAndActivity({ appState, onSheet }: StatsHeaderAndActi
           }}
         />
       </div>
+      <Section>
+        <Row
+          icon="heart"
+          title={t("recovery.title", "Recovery timeline")}
+          subtitle={t(
+            "recovery.description",
+            "Your training and what Garmin recorded, on the same dates",
+          )}
+          accessory="chevron"
+          onClick={() => handleAction(nav({ to: "/stats/recovery" }))}
+        />
+      </Section>
     </>
   );
 }

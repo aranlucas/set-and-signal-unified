@@ -80,7 +80,7 @@ call garmin list_garmin_summaries '{"type":"dailies","startDate":"2026-12-20","e
 call garmin get_garmin_day '{"date":"nope"}'
 ```
 
-Expect exit 3, 14 tools, 200 for the push, `4321` steps back, and exit 5 for the bad date.
+Expect exit 3, 15 tools, 200 for the push, `4321` steps back, and exit 5 for the bad date.
 
 ## Drive the web app
 
