@@ -4,9 +4,11 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/aranlucas/set-and-signal-unified/internal/garmin"
 
@@ -110,6 +112,31 @@ func (s *Server) garminDay(w http.ResponseWriter, r *http.Request) {
 		Date  string `json:"date"`
 		Limit int    `json:"limitPerType"`
 	}{date, 100})
+}
+
+// garminRecoveryDays is the most calendar days one recovery read may cover. The
+// connector enforces the same bound.
+const garminRecoveryDays = 31
+
+// garminRecovery reads sleep, overnight HRV and resting heart rate for a range
+// of the user's local calendar dates in one connector call. The client names
+// both dates because the server does not know the user's time zone.
+func (s *Server) garminRecovery(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	start, startErr := time.Parse(time.DateOnly, query.Get("start"))
+	end, endErr := time.Parse(time.DateOnly, query.Get("end"))
+	if startErr != nil || endErr != nil {
+		writeErr(w, 400, "start and end must be YYYY-MM-DD")
+		return
+	}
+	if end.Before(start) || !end.Before(start.AddDate(0, 0, garminRecoveryDays)) {
+		writeErr(w, 400, fmt.Sprintf("start and end must be in order and cover at most %d days", garminRecoveryDays))
+		return
+	}
+	s.garminRead(w, r, "get_garmin_recovery", struct {
+		Start string `json:"startDate"`
+		End   string `json:"endDate"`
+	}{start.Format(time.DateOnly), end.Format(time.DateOnly)})
 }
 
 func (s *Server) garminActivity(w http.ResponseWriter, r *http.Request) {

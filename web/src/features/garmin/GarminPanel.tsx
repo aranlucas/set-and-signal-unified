@@ -7,6 +7,7 @@ import {
 } from "@set-and-signal/training/reconcile";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "@tanstack/react-router";
 import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
 import { valibotResolver } from "@hookform/resolvers/valibot";
@@ -18,6 +19,7 @@ import {
   type GarminRecordingPreview,
 } from "@set-and-signal/training/garmin-recording";
 import { useStore } from "@/app/store/useStore";
+import { garminStatusQuery } from "@/features/garmin/garmin-queries";
 import { api, apiParsed } from "@/shared/lib/api";
 import { DEMO } from "@/shared/lib/demo";
 import { todayISO } from "@/shared/lib/format";
@@ -33,8 +35,6 @@ import { Button } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
 import { Input } from "@/shared/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
-
-const statusSchema = v.object({ configured: v.boolean(), connected: v.boolean() });
 
 const urlSchema = v.object({ url: v.string() });
 
@@ -112,6 +112,7 @@ interface GarminAccountProps {
 function GarminAccount({ userId }: GarminAccountProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const state = useStore((store) => store.appState);
   const update = useStore((store) => store.update);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
@@ -128,10 +129,7 @@ function GarminAccount({ userId }: GarminAccountProps) {
 
   const date = useWatch({ control: form.control, name: "date" });
 
-  const status = useQuery({
-    queryKey: ["garmin", userId, "status"],
-    queryFn: () => apiParsed("/api/garmin/status", statusSchema),
-  });
+  const status = useQuery(garminStatusQuery(userId));
 
   const connected = status.data?.connected === true;
 
@@ -288,12 +286,9 @@ function GarminAccount({ userId }: GarminAccountProps) {
             />
           )}
           <LinkedRecordings workouts={state.workouts} failure={failure} />
-          <div className="text-sm text-muted-foreground">
-            {t("garmin.healthAvailability", "Sleep: {{sleep}} · HRV: {{hrv}}", {
-              sleep: day.data?.sections.sleeps?.availability ?? "not received",
-              hrv: day.data?.sections.hrv?.availability ?? "not received",
-            })}
-          </div>
+          <Button variant="outline" onClick={() => void navigate({ to: "/stats/recovery" })}>
+            {t("recovery.open", "See sleep, HRV and resting heart rate")}
+          </Button>
         </>
       )}
       {errorMessage && (

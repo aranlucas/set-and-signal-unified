@@ -24,6 +24,7 @@ The resource uses the linked account identity already validated by the authentic
 - `list_garmin_summaries`: paginate Health/Activity push summaries by category and a date range of at most 31 days.
 - `get_garmin_summary`: retrieve a received record by category and summary ID.
 - `get_garmin_day`: gather one date's Health summaries and Activity references across all categories, with per-category availability and pagination.
+- `get_garmin_recovery`: read time asleep, overnight HRV and resting heart rate for a date range of at most 31 days, one row per date.
 - `get_garmin_activity`: retrieve a stored activity by Garmin activity ID, combining its summary, JSON details, and all automatically decoded FIT messages and fields.
 - Activity reads through `get_garmin_summary` also include the complete decoded FIT payload under `fit` when the record has an `activityId`.
 - `delete_stored_garmin_data`: delete this connector's retained Health/Activity data after explicit confirmation.
@@ -47,6 +48,15 @@ Call `get_garmin_day` with:
 Each section reports `availability` as `available`, `not_received`, or `permission_denied`. Missing records do not mean zero measurements or activity. Current Health and Activity sharing permissions are checked independently, so an authorized category remains readable when the other is denied. Permission lookup failures return a tool error rather than an empty day.
 
 Records follow the stored Garmin `calendarDate`, or the device-offset local start date when no calendar date was supplied. Receipt timestamps indicate when this connector received the record, not when the measurement happened. Every measurement within the page is preserved; no recovery score or other interpretation is calculated. When a section has `hasMore: true`, continue with `list_garmin_summaries`, passing its type, the requested date as both `startDate` and `endDate`, and `nextOffset` as `offset`.
+
+### Read recovery values over a range
+
+Call `get_garmin_recovery` with `{ "startDate": "2026-11-26", "endDate": "2026-12-23" }`. The result's `data` is `{ startDate, endDate, availability, days }`, with one `{ date, sleepSeconds, hrvMs, restingHeartRate }` row for every date in the range, in order. Set & Signal's recovery timeline reads this tool.
+
+- `null` means no value was received for that date. A received zero is also reported as `null`, because none of the three can really be zero.
+- `sleepSeconds` is Garmin's sleep period minus its time awake, for the longest sleep episode on that date. Naps are not added.
+- `hrvMs` is Garmin's `lastNightAvg`; `restingHeartRate` comes from the daily summary. When several records exist for a date, the last one received wins.
+- `availability` is `available`, `not_received` (sharing is on, nothing arrived in this range), or `permission_denied`. A failed permission lookup is a tool error.
 
 ### Complete activity data from FIT
 

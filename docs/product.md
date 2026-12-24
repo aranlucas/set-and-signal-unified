@@ -22,7 +22,8 @@ floor; the second is a desktop where a plan, history or export is edited.
   history. The native recorder handles strength sets only; timed and cardio
   sessions stay on the web.
 - **Garmin**: send a reviewed workout to a Garmin calendar, review recorded
-  activities and bring their sets into history. The connector in `apps/garmin`
+  activities and bring their sets into history, and see received sleep, overnight
+  HRV and resting heart rate on the same dates as training. The connector in `apps/garmin`
   also serves assistants directly.
 - **Assistants**: an OAuth 2.1 + PKCE protected MCP endpoint with typed read and
   write tools and revision-checked program previews.
