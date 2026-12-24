@@ -194,7 +194,7 @@ importers:
     devDependencies:
       '@aranlucas/oxforge':
         specifier: ^0.4.0
-        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
+        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -309,7 +309,7 @@ importers:
         version: 3.0.112(zod@4.6.7)
       '@aranlucas/oxforge':
         specifier: 0.4.0
-        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
+        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
       '@babel/core':
         specifier: ^7.29.21
         version: 7.29.21(supports-color@10.2.2)
@@ -415,7 +415,7 @@ importers:
     devDependencies:
       '@aranlucas/oxforge':
         specifier: 0.4.0
-        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
+        version: 0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
       '@cloudflare/vite-plugin':
         specifier: 2.2.3
         version: 2.2.3(@types/node@26.6.12)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(workerd@1.20261217.1)
@@ -604,8 +604,8 @@ importers:
         specifier: ^1.99.0
         version: 1.99.0(oxlint-tsgolint@7.0.2009)
       oxlint-tailwindcss:
-        specifier: ^1.17.4
-        version: 1.17.4
+        specifier: ^1.18.0
+        version: 1.18.0
       oxlint-tsgolint:
         specifier: ^7.0.2009
         version: 7.0.2009
@@ -5934,8 +5934,8 @@ packages:
       vite-plus:
         optional: true
 
-  oxlint-tailwindcss@1.17.4:
-    resolution: {integrity: sha512-yicwJObqyNH9LwX2v91yg82gbhHC9VbZHlxBZ8nTaGz1ZqcmtPMfJqoxvAJ109YZcvPJN7ae1uXuhySK2BMyuQ==}
+  oxlint-tailwindcss@1.18.0:
+    resolution: {integrity: sha512-LfTCLaSQAs2YB2NYikv+X15JNLy6+ZlouLKy4PfDaMXdni2zcDQI5MIfXPJXHL92JXQJOWkg5kjvLwdKqkICgA==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
   oxlint-tsgolint@7.0.2009:
@@ -7013,7 +7013,7 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@aranlucas/oxforge@0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
+  '@aranlucas/oxforge@0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
       '@aranlucas/oxlint-plugin-anti-slop': 0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))
       '@oxlint/plugins': 1.99.0
@@ -7021,10 +7021,10 @@ snapshots:
       oxlint: 1.99.0(oxlint-tsgolint@7.0.2009)
     optionalDependencies:
       '@shadcn/lint': 0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))
-      oxlint-tailwindcss: 1.17.4
+      oxlint-tailwindcss: 1.18.0
       oxlint-tsgolint: 7.0.2009
 
-  '@aranlucas/oxforge@0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.17.4)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))':
+  '@aranlucas/oxforge@0.4.0(@shadcn/lint@0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2)))(oxfmt@0.84.0)(oxlint-tailwindcss@1.18.0)(oxlint-tsgolint@7.1.2000)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))':
     dependencies:
       '@aranlucas/oxlint-plugin-anti-slop': 0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
       '@oxlint/plugins': 1.99.0
@@ -7032,7 +7032,7 @@ snapshots:
       oxlint: 1.99.0(oxlint-tsgolint@7.1.2000)
     optionalDependencies:
       '@shadcn/lint': 0.2.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))
-      oxlint-tailwindcss: 1.17.4
+      oxlint-tailwindcss: 1.18.0
       oxlint-tsgolint: 7.1.2000
 
   '@aranlucas/oxlint-plugin-anti-slop@0.1.2(oxlint@1.99.0(oxlint-tsgolint@7.0.2009))':
@@ -12166,7 +12166,7 @@ snapshots:
       '@oxfmt/binding-win32-ia32-msvc': 0.84.0
       '@oxfmt/binding-win32-x64-msvc': 0.84.0
 
-  oxlint-tailwindcss@1.17.4:
+  oxlint-tailwindcss@1.18.0:
     dependencies:
       '@tailwindcss/node': 4.3.5
       tailwindcss: 4.3.5
