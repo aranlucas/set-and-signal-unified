@@ -14,7 +14,7 @@
     "build": "expo export --platform android --output-dir .expo/export/android",
     "build:apk": "pnpm eas build --platform android --profile preview --local --output ./artifacts/Fivefold.apk",
     "lint": "eslint . --max-warnings=0 && oxlint",
-    "eas": "pnpm dlx --allow-build=dtrace-provider --allow-build=protobufjs eas-cli@25.3.0",
+    "eas": "pnpm dlx --allow-build=dtrace-provider --allow-build=protobufjs eas-cli@28.5.0",
     "perf": "tsx check-performance.ts",
     "perf:renders": "vitest run tests/renders.test.tsx",
     "format": "oxfmt --write .",
