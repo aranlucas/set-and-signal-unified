@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -162,7 +163,7 @@ export function AiPlan({ close }: AiPlanProps) {
           <div className="mb-3.5 min-w-0 text-sm leading-snug wrap-break-word text-foreground/60">
             {getErrorMessage(planQuery.error)}
           </div>
-          <Button variant="quiet" className="w-full" onClick={() => void close()}>
+          <Button variant="quiet" className="w-full" onClick={() => handleAction(close())}>
             {t("common.close", "Close")}
           </Button>
         </>
@@ -219,7 +220,7 @@ export function AiPlan({ close }: AiPlanProps) {
                 {t("ai.applyToRoutine", "Apply to today's routine")}
               </Button>
             )}
-            <Button variant="quiet" className="w-full" onClick={() => void close()}>
+            <Button variant="quiet" className="w-full" onClick={() => handleAction(close())}>
               {applied ? t("common.close", "Close") : t("common.dismiss", "Dismiss")}
             </Button>
           </SpaceBetween>

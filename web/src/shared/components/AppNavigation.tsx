@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -239,7 +240,7 @@ export default function AppNavigation({ onStart }: AppNavigationProps) {
             type="button"
             className="topbar-search"
             aria-label={t("dashboard.searchExercises", "Search exercises…")}
-            onClick={() => void navigate({ to: "/library" })}
+            onClick={() => handleAction(navigate({ to: "/library" }))}
           >
             <Search size={17} />
             <span>{t("dashboard.searchExercises", "Search exercises…")}</span>

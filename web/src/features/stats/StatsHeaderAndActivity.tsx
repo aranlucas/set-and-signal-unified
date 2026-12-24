@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
@@ -55,7 +56,7 @@ export function StatsHeaderAndActivity({ appState, onSheet }: StatsHeaderAndActi
           <Button
             variant="circle"
             className="flex size-9 flex-none items-center justify-center active:scale-95"
-            onClick={() => void nav({ to: "/history" })}
+            onClick={() => handleAction(nav({ to: "/history" }))}
             aria-label={t("navigation.history", "History")}
           >
             <Icon name="history" />

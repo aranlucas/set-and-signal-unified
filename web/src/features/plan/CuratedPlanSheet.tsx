@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useTranslation } from "react-i18next";
 import { useExerciseMetadataLabels } from "@/shared/hooks/use-exercise-metadata-labels";
 import { CURATED, curatedRoutines } from "@/features/plan/curated";
@@ -98,7 +99,7 @@ export function CuratedPlans({ close }: CuratedPlansProps) {
             );
           })}
         </SpaceBetween>
-        <Button variant="quiet" className="w-full" onClick={() => void close()}>
+        <Button variant="quiet" className="w-full" onClick={() => handleAction(close())}>
           {t("common.cancel", "Cancel")}
         </Button>
       </SpaceBetween>

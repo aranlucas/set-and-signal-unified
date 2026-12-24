@@ -117,7 +117,9 @@ export default function SyncStatus() {
               variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => void (phase === "conflict" ? review() : retry())}
+              onClick={() => {
+                (phase === "conflict" ? review() : retry()).catch(console.error);
+              }}
             >
               {phase === "conflict"
                 ? t("sync.review", "Review changes")
@@ -249,7 +251,13 @@ function ConflictReviewDialog({
                 "No competing edits remain. Close this review and try saving again.",
               )}
             </p>
-            <Button variant="outline" className="mt-3" onClick={() => void retry()}>
+            <Button
+              variant="outline"
+              className="mt-3"
+              onClick={() => {
+                retry().catch(console.error);
+              }}
+            >
               {t("sync.retry", "Try again")}
             </Button>
           </div>
@@ -257,14 +265,18 @@ function ConflictReviewDialog({
         <div className="flex flex-wrap gap-2 border-t border-border pt-4">
           <Button
             disabled={busy || !conflicts.length || !!error}
-            onClick={() => void resolve("local")}
+            onClick={() => {
+              resolve("local").catch(console.error);
+            }}
           >
             {t("sync.keepLocal", "Keep my version")}
           </Button>
           <Button
             variant="outline"
             disabled={busy || !conflicts.length || !!error}
-            onClick={() => void resolve("remote")}
+            onClick={() => {
+              resolve("remote").catch(console.error);
+            }}
           >
             {t("sync.keepRemote", "Keep the other version")}
           </Button>

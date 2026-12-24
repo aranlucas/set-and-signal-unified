@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
@@ -25,17 +26,21 @@ export default function HomeCalendarSheet() {
         <Calendar
           close={close}
           onDayOverride={(date) =>
-            void navigate({ to: "/home/day/$date", params: { date }, resetScroll: false })
+            handleAction(navigate({ to: "/home/day/$date", params: { date }, resetScroll: false }))
           }
           onWorkoutDetail={(workout) =>
-            void navigate({
-              to: "/home/workout/$workoutId",
-              params: { workoutId: workout.id },
-              resetScroll: false,
-            })
+            handleAction(
+              navigate({
+                to: "/home/workout/$workoutId",
+                params: { workoutId: workout.id },
+                resetScroll: false,
+              }),
+            )
           }
           onCalendarDay={(date) =>
-            void navigate({ to: "/home/calendar/$date", params: { date }, resetScroll: false })
+            handleAction(
+              navigate({ to: "/home/calendar/$date", params: { date }, resetScroll: false }),
+            )
           }
         />
       </SheetContent>

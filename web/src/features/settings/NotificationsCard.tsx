@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_STATE } from "@/app/store/useStore";
@@ -87,7 +88,7 @@ function MobileReminderCard({ appState, update, notify }: CardProps) {
         <Switch
           aria-label={t("settings.workoutDayReminder", "Workout day reminder")}
           checked={appState.reminder?.on ?? false}
-          onCheckedChange={() => void toggle()}
+          onCheckedChange={() => handleAction(toggle())}
         />
       </Row>
       {appState.reminder?.on && (

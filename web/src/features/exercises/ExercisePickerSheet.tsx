@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useDeferredValue, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -128,7 +129,7 @@ export function AddToRoutine({ exercise, close, openConfig }: AddToRoutineProps)
             type="button"
             key={routine.id}
             className="flex min-h-15 w-full items-center text-left"
-            onClick={() => void chooseRoutine(routine.id)}
+            onClick={() => handleAction(chooseRoutine(routine.id))}
           >
             <span className="flex size-7.25 shrink-0 items-center justify-center rounded-sm bg-primary text-lg text-white">
               <Icon name={glyphOf(routine.emoji)} />
@@ -151,7 +152,7 @@ export function AddToRoutine({ exercise, close, openConfig }: AddToRoutineProps)
           variant="row"
           type="button"
           className="flex min-h-15 w-full items-center text-left"
-          onClick={() => void chooseRoutine("_new")}
+          onClick={() => handleAction(chooseRoutine("_new"))}
         >
           <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-input text-lg text-white">
             <Icon name="sparkles" />
@@ -365,7 +366,7 @@ export function ExercisePicker({ onPick, close, openCustom }: ExercisePickerProp
               type="button"
               key={exercise.id}
               className="flex min-h-15 w-full items-center text-left"
-              onClick={() => void pickExercise(exercise)}
+              onClick={() => handleAction(pickExercise(exercise))}
             >
               <Thumb exercise={toCatalogExercise(exercise)} />
               <span className="min-w-0 grow">

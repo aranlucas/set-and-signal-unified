@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -87,7 +88,7 @@ export default function History() {
         <Button
           variant="circle"
           className="flex size-11 flex-none items-center justify-center active:scale-95"
-          onClick={() => void nav({ to: "/stats" })}
+          onClick={() => handleAction(nav({ to: "/stats" }))}
           aria-label={t("navigation.stats", "Stats")}
         >
           <Icon name="chart" />
@@ -231,7 +232,7 @@ export default function History() {
           ))}
         </div>
       ) : state.workouts.length === 0 ? (
-        <EmptyHistory onStart={() => void nav({ to: "/workout" })} />
+        <EmptyHistory onStart={() => handleAction(nav({ to: "/workout" }))} />
       ) : (
         <EmptyFilteredHistory onReset={() => setFilters(DEFAULT_FILTERS)} />
       )}

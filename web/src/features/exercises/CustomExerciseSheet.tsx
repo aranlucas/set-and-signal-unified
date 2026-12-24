@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useTranslation } from "react-i18next";
 import { useForm, useWatch } from "react-hook-form";
 import { valibotResolver } from "@hookform/resolvers/valibot";
@@ -113,7 +114,7 @@ export function CustomExerciseForm({
   };
 
   return (
-    <form onSubmit={(event) => void handleSubmit(saveExercise)(event)}>
+    <form onSubmit={(event) => handleAction(handleSubmit(saveExercise)(event))}>
       <h3>
         {existingExercise
           ? t("customExercise.editCustomExercise", "Edit custom exercise")

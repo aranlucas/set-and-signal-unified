@@ -20,6 +20,7 @@ import ConfirmDialog from "@/shared/components/ConfirmDialog";
 import type { ConfirmDialogOptions } from "@/shared/components/ConfirmDialog";
 import { toast } from "@/shared/lib/toast";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
+import { handleAction } from "@/shared/lib/action";
 
 function SettingsContent() {
   const { t } = useTranslation();
@@ -44,7 +45,7 @@ function SettingsContent() {
         <Button
           variant="circle"
           className="flex size-9 flex-none items-center justify-center active:scale-95"
-          onClick={() => void navigate({ to: "/home" })}
+          onClick={() => handleAction(navigate({ to: "/home" }))}
           aria-label={t("navigation.home", "Home")}
         >
           <Icon name="chevronLeft" />
