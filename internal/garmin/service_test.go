@@ -124,7 +124,7 @@ func (f *fixture) connect(t *testing.T) {
 }
 
 // Someone who starts a connection and gets another person to approve it must
-// not link that person's Garmin account to their own (ROADMAP known bug).
+// not link that person's Garmin account to their own.
 func TestCallbackFromAnotherBrowserLinksNothing(t *testing.T) {
 	f := newFixture(t)
 	for name, callback := range map[string]struct{ nonce, session string }{

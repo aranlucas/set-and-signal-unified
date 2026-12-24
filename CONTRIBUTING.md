@@ -26,7 +26,7 @@ pnpm check:e2e
 ```
 
 Run the Android reliability check on a disposable API 36 emulator using the
-[release APK and offline-session commands](apps/android/docs/e2e.md#run).
+[release APK and offline-session commands](apps/android/README.md#installed-app-tests).
 
 `pnpm lint` (root) and `pnpm --dir web lint:strict` run the same strict checks:
 type-aware Oxlint, TypeScript diagnostics, zero warnings, errors for unused lint

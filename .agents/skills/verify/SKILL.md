@@ -15,7 +15,7 @@ Needs Go, `pnpm install --frozen-lockfile`, `jq` and `sqlite3`. `pnpm check` is 
 
 Ports 3210, 3211 and 8795 to 8797 must be free. Use one shell, from the repo root. The first command downloads the Convex backend (about 170 MB).
 
-For `apps/android`, follow `apps/android/docs/e2e.md`. It needs an emulator and a release build.
+For `apps/android`, follow "Installed-app tests" in `apps/android/README.md`. It needs an emulator and a release build.
 
 ## Launch
 

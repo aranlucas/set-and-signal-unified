@@ -2,8 +2,7 @@
   "base": {
     "repository": "https://github.com/aranlucas/set-and-signal",
     "commit": "18bf58097836fd27f7ff855e2dcafbd764fa9607",
-    "syncedThrough": "ced150aeec7d65fc8aad7a22960809146052904b",
-    "syncRecord": "docs/set-and-signal-sync.md"
+    "syncedThrough": "ced150aeec7d65fc8aad7a22960809146052904b"
   },
   "imports": [
     {
