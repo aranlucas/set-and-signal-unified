@@ -32,6 +32,14 @@ are saved separately before they are transmitted and replayed after reopening.
 This is a durable queue around Convex's in-memory mutation retries, not a
 claim that Convex itself supplies persistent offline sync.
 
+Browsers watch `training:summary`, whose `lastSync` is the profile revision, and
+download `training:snapshot` only when that revision differs from the one their
+copy was built on. `training:commit` returns the revision before and after the
+write, so a device that was current keeps its own copy after saving. The
+reminder loop uses the same check. Every write must therefore move
+`profiles.revision`: after editing records by hand in the dashboard, raise it, or
+devices keep their cached copy.
+
 A conflict keeps the pending queue intact. The notification can download a
 recovery file or choose synced data; the latter retains a timestamped local
 recovery copy. Account changes close the old Convex client. Pending edits and

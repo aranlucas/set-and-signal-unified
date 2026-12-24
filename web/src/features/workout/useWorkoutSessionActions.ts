@@ -22,7 +22,7 @@ type UseWorkoutSessionActionsProps = {
   unit: number[];
   units: number[][];
   unitIndex: number;
-  update: (mutate: (draft: AppState) => void, push?: boolean) => void;
+  updateActive: (mutate: (draft: ActiveWorkout) => void) => void;
   startRest: (seconds: number) => void;
   stopRest: () => void;
   setWorkoutSheet: SetWorkoutSheet;
@@ -37,7 +37,7 @@ export function useWorkoutSessionActions({
   unit,
   units,
   unitIndex,
-  update,
+  updateActive,
   startRest,
   stopRest,
   setWorkoutSheet,
@@ -46,13 +46,7 @@ export function useWorkoutSessionActions({
   t,
 }: UseWorkoutSessionActionsProps) {
   const mutEntry = (idx: number, fn: (entry: ActiveWorkout["entries"][number]) => void) =>
-    update((state) => {
-      if (!state.active) {
-        return;
-      }
-
-      fn(state.active.entries[idx]);
-    }, true);
+    updateActive((active) => fn(active.entries[idx]));
 
   const setField = (idx: number, setIdx: number, field: SetField, value: number | null) =>
     mutEntry(idx, (entry) => {

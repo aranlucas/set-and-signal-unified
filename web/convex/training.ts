@@ -67,6 +67,10 @@ function recordProblem(key: string, value: any) {
     : null;
 }
 
+// The result tells a browser whether its copy was current when it saved: when
+// `previous` is the revision it already holds, it can keep its own copy instead
+// of downloading the whole history again. A replayed operation returns null, which
+// makes the browser download.
 export const commit = mutation({
   args: { changes: v.array(change), operationId: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -85,14 +89,22 @@ export const commit = mutation({
 
     if (args.changes.length > 2000) throw new ConvexError("Too many changes");
 
-    const rows = await Promise.all(
-      args.changes.map((change) =>
-        ctx.db
-          .query("records")
-          .withIndex("by_owner_key", (q) => q.eq("owner", uid).eq("key", change.key))
-          .unique(),
+    const [profile, rows] = await Promise.all([
+      ctx.db
+        .query("profiles")
+        .withIndex("by_owner", (q) => q.eq("owner", uid))
+        .unique(),
+      Promise.all(
+        args.changes.map((change) =>
+          ctx.db
+            .query("records")
+            .withIndex("by_owner_key", (q) => q.eq("owner", uid).eq("key", change.key))
+            .unique(),
+        ),
       ),
-    );
+    ]);
+
+    const previous = profile?.revision ?? 0;
 
     const seen = new Set<string>();
     const pending = [];
@@ -137,17 +149,14 @@ export const commit = mutation({
 
     if (args.operationId) await ctx.db.insert("operations", { owner: uid, id: args.operationId });
 
-    if (pending.length) {
-      const profile = await ctx.db
-        .query("profiles")
-        .withIndex("by_owner", (q) => q.eq("owner", uid))
-        .unique();
+    if (!pending.length) return { previous, revision: previous };
 
-      const revision = Math.max(Date.now(), (profile?.revision ?? 0) + 1);
+    const revision = Math.max(Date.now(), previous + 1);
 
-      if (profile) await ctx.db.patch(profile._id, { revision });
-      else await ctx.db.insert("profiles", { owner: uid, revision });
-    }
+    if (profile) await ctx.db.patch(profile._id, { revision });
+    else await ctx.db.insert("profiles", { owner: uid, revision });
+
+    return { previous, revision };
   },
 });
 

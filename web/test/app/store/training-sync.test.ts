@@ -5,6 +5,7 @@ import schema from "../../../convex/schema";
 import { api as convexApi } from "../../../convex/_generated/api";
 
 import { ConvexClient } from "convex/browser";
+import { getFunctionName } from "convex/server";
 
 const receiptMatcher: unknown = expect.any(String);
 
@@ -571,6 +572,189 @@ describe("reviewing competing edits", () => {
     sync.enqueue({ restSec: 90 }, { restSec: 120 });
     await expect(sync.flush()).rejects.toThrow("Connect to save");
     expect(saved.get("gym_pending_convex:alice")).toContain("120");
+    await sync.close();
+  });
+});
+
+// A server with real functions behind the disabled client, plus the summary
+// subscription, so a test can count what each device downloads.
+async function connectedDevice(uid: string) {
+  const server = convexTest(schema, modules).withIdentity({ subject: uid, service: true });
+  await server.mutation(convexApi.training.replace, {
+    state: JSON.stringify({ restSec: 90, unit: "kg" }),
+    expected: null,
+  });
+  const queried: string[] = [];
+  const notify = vi.fn<Parameters<ConvexClient["onUpdate"]>[2]>();
+  fake.query.mockImplementation((reference) => {
+    const name = getFunctionName(reference);
+    queried.push(name);
+
+    return name === "training:summary"
+      ? server.query(convexApi.training.summary, {})
+      : server.query(convexApi.training.snapshot, {});
+  });
+
+  const commitArgs = validation.object({
+    changes: validation.array(
+      validation.object({
+        key: validation.string(),
+        expected: validation.nullable(validation.string()),
+        value: validation.nullable(validation.string()),
+      }),
+    ),
+  });
+
+  fake.mutation.mockImplementation((_reference, args) =>
+    server.mutation(convexApi.training.commit, validation.parse(commitArgs, args)),
+  );
+
+  const receive = vi.fn<ConstructorParameters<typeof TrainingSync>[1]>((state) => {
+    saved.set(`gym_cache:${uid}`, JSON.stringify(state));
+  });
+
+  const open = async () => {
+    const sync = new TrainingSync(uid, receive, vi.fn<() => void>(), undefined, {
+      ...dependencies,
+      createClient(url) {
+        const client = dependencies.createClient(url);
+        vi.spyOn(client, "onUpdate").mockImplementation((_query, _args, callback) => {
+          notify.mockImplementation(callback);
+
+          return Object.assign(() => {}, {
+            unsubscribe: () => {},
+            getCurrentValue: vi.fn<() => undefined>(),
+          });
+        });
+
+        return client;
+      },
+    });
+
+    await sync.start();
+
+    return sync;
+  };
+
+  return {
+    server,
+    receive,
+    open,
+    snapshots: () => queried.filter((name) => name === "training:snapshot").length,
+    announce: async () => {
+      notify(await server.query(convexApi.training.summary, {}));
+    },
+  };
+}
+
+describe("downloading history only when needed", () => {
+  it("reopens from the cached copy when nothing changed", async () => {
+    const device = await connectedDevice("alice");
+    await (await device.open()).close();
+    expect(device.snapshots()).toBe(1);
+    const reopened = await device.open();
+    await device.announce();
+    await reopened.flush();
+    expect(device.snapshots()).toBe(1);
+    await reopened.close();
+  });
+
+  it("keeps its own saved edit without downloading the history again", async () => {
+    const device = await connectedDevice("alice");
+    const sync = await device.open();
+    sync.enqueue({ restSec: 90 }, { restSec: 120 });
+    await sync.flush();
+    await device.announce();
+    await sync.flush();
+    expect(device.snapshots()).toBe(1);
+    const stored = await device.server.query(convexApi.training.snapshot, {});
+    expect(device.receive).toHaveBeenLastCalledWith(stored);
+    // The next edit builds on the saved value, not the one from startup.
+    sync.enqueue({ restSec: 120 }, { restSec: 150 });
+    await sync.flush();
+    expect(await device.server.query(convexApi.training.snapshot, {})).toMatchObject({
+      restSec: 150,
+    });
+    await sync.close();
+  });
+
+  it("downloads another device's edit, including one hidden behind its own save", async () => {
+    const device = await connectedDevice("alice");
+    const sync = await device.open();
+    await device.server.mutation(convexApi.training.commit, {
+      changes: [{ key: "field/unit", expected: '"kg"', value: '"lb"' }],
+    });
+    sync.enqueue({ restSec: 90 }, { restSec: 120 });
+    await sync.flush();
+    expect(device.receive).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restSec: 120, unit: "lb" }),
+    );
+    await device.server.mutation(convexApi.training.commit, {
+      changes: [{ key: "field/unit", expected: '"lb"', value: '"kg"' }],
+    });
+    await device.announce();
+    await sync.flush();
+    expect(device.receive).toHaveBeenLastCalledWith(
+      expect.objectContaining({ restSec: 120, unit: "kg" }),
+    );
+    await sync.close();
+  });
+
+  it("picks up a change announced while an older snapshot is downloading", async () => {
+    const device = await connectedDevice("alice");
+    const sync = await device.open();
+
+    const edit = (expected: string, value: string) =>
+      device.server.mutation(convexApi.training.commit, {
+        changes: [{ key: "field/unit", expected, value }],
+      });
+
+    await edit('"kg"', '"lb"');
+    const stale: unknown = await device.server.query(convexApi.training.snapshot, {});
+    const release = vi.fn<() => void>();
+
+    const download = new Promise((resolve) => {
+      release.mockImplementation(() => {
+        resolve(stale);
+      });
+    });
+
+    fake.query.mockReturnValueOnce(download);
+    await device.announce();
+    await edit('"lb"', '"kg"');
+    await device.announce();
+    release();
+    await sync.flush();
+    expect(device.receive).toHaveBeenLastCalledWith(expect.objectContaining({ unit: "kg" }));
+    await sync.close();
+  });
+
+  it("falls back to a download while the server functions are older than the app", async () => {
+    const device = await connectedDevice("alice");
+    const sync = await device.open();
+    fake.mutation.mockImplementationOnce(async () => {
+      await device.server.mutation(convexApi.training.commit, {
+        changes: [{ key: "field/restSec", expected: "90", value: "120" }],
+      });
+
+      return null;
+    });
+    sync.enqueue({ restSec: 90 }, { restSec: 120 });
+    await sync.flush();
+    expect(device.snapshots()).toBe(2);
+    await sync.close();
+  });
+
+  it("replaces a rejected local value after choosing the synced one", async () => {
+    const device = await connectedDevice("alice");
+    const sync = await device.open();
+    await device.server.mutation(convexApi.training.commit, {
+      changes: [{ key: "field/restSec", expected: "90", value: "100" }],
+    });
+    sync.enqueue({ restSec: 90 }, { restSec: 120 });
+    await expect(sync.flush()).rejects.toThrow("CONFLICT");
+    await sync.resolve(await sync.conflicts(), "remote");
+    expect(device.receive).toHaveBeenLastCalledWith(expect.objectContaining({ restSec: 100 }));
     await sync.close();
   });
 });
