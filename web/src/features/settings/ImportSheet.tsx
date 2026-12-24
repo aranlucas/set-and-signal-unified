@@ -11,6 +11,7 @@ import { Grid } from "@/shared/components/Grid";
 import { MetricCard } from "@/shared/components/MetricCard";
 import { SpaceBetween } from "@/shared/components/SpaceBetween";
 import { updateAppState } from "@/features/exercises/sheet-shared";
+import { handleAction } from "@/shared/lib/action";
 
 type ImportSummaryProps = { parsed: ParsedOk; close: SheetClose };
 
@@ -62,7 +63,7 @@ export function ImportSummary({ parsed, close }: ImportSummaryProps) {
             ? t("common.import", "Import")
             : t("import.nothingNewImport", "Nothing new to import")}
         </Button>
-        <Button variant="quiet" className="w-full" onClick={() => void close()}>
+        <Button variant="quiet" className="w-full" onClick={() => handleAction(close())}>
           {t("common.cancel", "Cancel")}
         </Button>
       </SpaceBetween>

@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 // Tape-measure tracking (Hevy-Pro-style body metrics): chest, waist, hips, arm, thigh.
 // Everything is optional — you log the tapes you actually take — and today's entry is
 // merged, not duplicated, so re-saving after a mistype doesn't stack rows.
@@ -74,7 +75,11 @@ export function MeasuresSheet({ close }: MeasuresSheetProps) {
           "Tape measure in cm — log whichever ones you take. Today's entry updates in place.",
         )}
       </div>
-      <form onSubmit={(event) => void handleSubmit(save, () => toast(atLeastOneMessage))(event)}>
+      <form
+        onSubmit={(event) =>
+          handleAction(handleSubmit(save, () => toast(atLeastOneMessage))(event))
+        }
+      >
         <div className="mt-3.5 grid grid-cols-2 gap-x-3 gap-y-2.5">
           {fields.map((field) => (
             <Controller

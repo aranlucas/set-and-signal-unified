@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
@@ -155,7 +156,7 @@ export function SettingsData({ user, requestConfirmation, onOpenSheet }: Setting
           iconTint="var(--system-blue)"
           title={t("settings.exportBackupJson", "Export backup (JSON)")}
           accessory="chevron"
-          onClick={() => void doExport()}
+          onClick={() => handleAction(doExport())}
         />
         <Row
           icon="download"
@@ -166,7 +167,7 @@ export function SettingsData({ user, requestConfirmation, onOpenSheet }: Setting
             "Opens in Excel, Sheets — or imports into Strong, Hevy & friends",
           )}
           accessory="chevron"
-          onClick={() => void doExportCsv()}
+          onClick={() => handleAction(doExportCsv())}
         />
         <Row
           icon="trash"

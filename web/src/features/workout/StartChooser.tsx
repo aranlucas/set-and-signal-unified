@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDateLabels } from "@/shared/hooks/use-date-labels";
@@ -110,7 +111,7 @@ export function StartChooserView({ appState }: StartChooserViewProps) {
           <Button
             variant="secondary"
             className="w-full"
-            onClick={() => void nav({ to: "/plan/session" })}
+            onClick={() => handleAction(nav({ to: "/plan/session" }))}
           >
             {t("sessionPlan.open", "Plan for equipment & time")}
           </Button>
@@ -120,7 +121,11 @@ export function StartChooserView({ appState }: StartChooserViewProps) {
           {t("workout.freestyleWorkoutPickGo", "Freestyle workout (pick as you go)")}
         </Button>
         {appState.routines.length === 0 && (
-          <Button className="w-full" variant="default" onClick={() => void nav({ to: "/plan" })}>
+          <Button
+            className="w-full"
+            variant="default"
+            onClick={() => handleAction(nav({ to: "/plan" }))}
+          >
             {t("workout.buildPlanFirst", "Build a plan first")}
           </Button>
         )}

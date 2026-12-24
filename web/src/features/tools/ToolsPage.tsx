@@ -41,6 +41,7 @@ import {
   normalizeToolWeight,
   trainingLoads,
 } from "@/features/tools/tools";
+import { handleAction } from "@/shared/lib/action";
 
 type ToolNumberFieldProps = {
   value: number;
@@ -173,7 +174,7 @@ export default function ToolsPage() {
         <Button
           variant="circle"
           className="flex size-11 items-center justify-center"
-          onClick={() => void navigate({ to: "/home" })}
+          onClick={() => handleAction(navigate({ to: "/home" }))}
           aria-label={t("tools.backHome", "Back to home")}
         >
           <ArrowLeft className="size-4" />

@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { nextPlannedRoutine } from "@/domain/training/schedule";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -75,7 +76,7 @@ export default function BodySignals() {
           <Button
             variant="plain"
             className="panel-link"
-            onClick={() => void navigate({ to: "/home/goal", resetScroll: false })}
+            onClick={() => handleAction(navigate({ to: "/home/goal", resetScroll: false }))}
           >
             <Target size={14} />
             {t("dashboard.editGoal", "Set a goal")}
@@ -100,7 +101,7 @@ export default function BodySignals() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void navigate({ to: "/home/bodyweight", resetScroll: false })}
+            onClick={() => handleAction(navigate({ to: "/home/bodyweight", resetScroll: false }))}
           >
             <Plus size={15} />
             {t("weight.log", "Log")}
@@ -123,7 +124,7 @@ export default function BodySignals() {
           <Button
             variant="plain"
             className="panel-link"
-            onClick={() => void navigate({ to: "/home/measures", resetScroll: false })}
+            onClick={() => handleAction(navigate({ to: "/home/measures", resetScroll: false }))}
           >
             {t("dashboard.measure", "Measure")}
             <ArrowRight size={13} />

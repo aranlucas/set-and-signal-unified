@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
@@ -72,7 +73,7 @@ export default function Plan() {
       <Button
         className="mb-4 w-full"
         variant="secondary"
-        onClick={() => void nav({ to: "/plan/session" })}
+        onClick={() => handleAction(nav({ to: "/plan/session" }))}
       >
         {t("sessionPlan.open", "Plan for equipment & time")}
       </Button>
@@ -154,7 +155,9 @@ export default function Plan() {
                   type="button"
                   key={routine.id}
                   className="flex min-h-15 w-full items-center text-left"
-                  onClick={() => void nav({ to: "/plan/r/$id", params: { id: routine.id } })}
+                  onClick={() =>
+                    handleAction(nav({ to: "/plan/r/$id", params: { id: routine.id } }))
+                  }
                 >
                   <span className="flex size-7 flex-none items-center justify-center rounded-sm bg-primary text-lg text-white">
                     <Icon name={glyphOf(routine.emoji)} />

@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { useStore } from "@/app/store/useStore";
@@ -40,7 +41,7 @@ export function UserRows({ requestConfirmation }: UserRowsProps) {
           iconTint="var(--system-indigo)"
           title={t("customExercise.adminDashboard", "Admin dashboard")}
           accessory="chevron"
-          onClick={() => void navigate({ to: "/admin" })}
+          onClick={() => handleAction(navigate({ to: "/admin" }))}
         />
       )}
       <Row

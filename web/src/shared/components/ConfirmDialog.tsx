@@ -84,7 +84,9 @@ export default function ConfirmDialog({
           <AlertDialogAction
             disabled={busy}
             variant={danger ? "destructive" : "default"}
-            onClick={() => void confirm()}
+            onClick={() => {
+              confirm().catch(console.error);
+            }}
           >
             {busy ? t("common.working", "Working…") : resolvedConfirmLabel}
           </AlertDialogAction>

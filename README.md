@@ -15,6 +15,7 @@ workouts to a Garmin watch, and ask an AI assistant about your training over MCP
 This repository is the intended successor to
 [aranlucas/set-and-signal](https://github.com/aranlucas/set-and-signal); until the
 production cutover, the live service still deploys from that repository.
+[What has been ported](docs/set-and-signal-sync.md) records how the two compare.
 
 ## What is here
 

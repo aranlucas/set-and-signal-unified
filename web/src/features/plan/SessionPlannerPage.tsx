@@ -30,6 +30,7 @@ import { loadSessionDraft, saveSessionDraft } from "./session-draft";
 import type { SessionDraft } from "./session-draft";
 import { useSessionPlannerLabels } from "./use-session-planner-labels";
 import { SessionPlanSummary } from "./SessionPlanSummary";
+import { handleAction } from "@/shared/lib/action";
 
 type SessionPlannerProps = { account: string | null };
 
@@ -204,7 +205,7 @@ function SessionPlanner({ account }: SessionPlannerProps) {
         variant="plain"
         size="sm"
         className="min-h-11"
-        onClick={() => void nav({ to: "/plan" })}
+        onClick={() => handleAction(nav({ to: "/plan" }))}
       >
         <Icon name="chevronLeft" />
         {t("sessionPlan.back", "Back to Plan")}
@@ -760,7 +761,9 @@ function SaveSession({
       </div>
       {saved ? (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void nav({ to: "/plan/r/$id", params: { id: saved.id } })}>
+          <Button
+            onClick={() => handleAction(nav({ to: "/plan/r/$id", params: { id: saved.id } }))}
+          >
             {t("sessionPlan.editCopy", "Edit saved copy")}
           </Button>
           <Button variant="secondary" disabled={!undoable} onClick={undo}>

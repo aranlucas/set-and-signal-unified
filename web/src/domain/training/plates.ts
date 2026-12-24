@@ -48,7 +48,7 @@ export function platesFor(
   weight: number,
   setup: PlateSetup | null | undefined,
 ): PlateBreakdown | null {
-  if (!setup || !setup.on) {
+  if (!setup?.on) {
     return null;
   }
 

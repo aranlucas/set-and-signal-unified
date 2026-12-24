@@ -1,3 +1,4 @@
+import { handleAction } from "@/shared/lib/action";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
@@ -29,7 +30,6 @@ import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 
 type UserDetailProps = {
   id: string;
-  onChanged: () => void;
   close: SheetClose;
 };
 
@@ -69,7 +69,7 @@ const formatDuration = (milliseconds: number) => {
   return minutes < 60 ? minutes + "m" : Math.floor(minutes / 60) + "h" + (minutes % 60) + "m";
 };
 
-function UserDetail({ id, onChanged, close }: UserDetailProps) {
+function UserDetail({ id, close }: UserDetailProps) {
   const { t } = useTranslation();
   const [confirmDisable, setConfirmDisable] = useState(false);
   const queryClient = useQueryClient();
@@ -90,7 +90,6 @@ function UserDetail({ id, onChanged, close }: UserDetailProps) {
     onSuccess: (_response, payload) => {
       toast(payload.disabled ? "User disabled" : "User enabled");
       void queryClient.invalidateQueries({ queryKey: ["admin", "users"] }).catch(console.error);
-      onChanged();
       void close().catch(console.error);
     },
     onError: (e) => toast(e.message),
@@ -227,7 +226,6 @@ function UserDetail({ id, onChanged, close }: UserDetailProps) {
 function AdminContent() {
   const navigate = useNavigate();
   const user = useStore((state) => state.user);
-  const queryClient = useQueryClient();
   const [detailUserId, setDetailUserId] = useState<string | null>(null);
   const isAdmin = !!user?.admin;
 
@@ -264,7 +262,7 @@ function AdminContent() {
         <Button
           variant="circle"
           className="flex size-9 flex-none items-center justify-center active:scale-95"
-          onClick={() => void navigate({ to: "/settings" })}
+          onClick={() => handleAction(navigate({ to: "/settings" }))}
           aria-label="Back"
         >
           <Icon name="chevronLeft" />
@@ -348,11 +346,6 @@ function AdminContent() {
           {detailUserId && (
             <UserDetail
               id={detailUserId}
-              onChanged={() =>
-                void queryClient.invalidateQueries({
-                  queryKey: ["admin", "users"],
-                })
-              }
               close={() => {
                 setDetailUserId(null);
 

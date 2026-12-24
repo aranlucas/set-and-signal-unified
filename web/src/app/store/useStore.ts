@@ -251,7 +251,10 @@ export const useStore = create<Store>()((set, get) => {
       }
 
       if (syncUser !== user?.id) {
-        void trainingSync?.close().catch(console.error);
+        if (trainingSync) {
+          trainingSync.close().catch(console.error);
+        }
+
         trainingSync = undefined;
         syncUser = undefined;
         syncStart = undefined;
