@@ -69,15 +69,49 @@ jobs:
           # Gradle checks each task's inputs before reusing a cached output.
           restore-keys: |
             android-release-x86_64-${{ runner.os }}-${{ runner.arch }}-
-      - name: Build fixture APK
-        working-directory: apps/android/android
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --build-cache
+      # Gradle's build cache does not cover the C++ libraries, which otherwise recompile on every run.
+      - name: Restore compiled C++
+        id: ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ccache-fixture-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ccache-fixture-${{ runner.os }}-
+      - name: Compile C++ through ccache
+        run: |
+          sudo apt-get install -y --no-install-recommends ccache
+          {
+            echo CMAKE_C_COMPILER_LAUNCHER=ccache
+            echo CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            echo CCACHE_DIR="$HOME/.cache/ccache"
+            echo CCACHE_BASEDIR="$GITHUB_WORKSPACE"
+            echo CCACHE_COMPILERCHECK=content
+            echo CCACHE_MAXSIZE=500M
+            # Checkouts reset file times, and React Native uses precompiled headers.
+            echo CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime,pch_defines,time_macros
+          } >> "$GITHUB_ENV"
+      # The Expo template caps Gradle at 2 GB, where R8 and Kotlin spend most of their time collecting garbage.
+      - name: Give Gradle the runner's memory
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC' >> ~/.gradle/gradle.properties
+      - parallel:
+          - name: Build fixture APK
+            working-directory: apps/android/android
+            run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --build-cache
+          - name: Download the emulator image while Gradle builds
+            run: |
+              yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+                'system-images;android-36;google_apis;x86_64' emulator > /dev/null
+      - name: Show C++ cache use
+        run: ccache --show-stats
       - name: Preserve APK and reclaim native build space
         working-directory: apps/android/android
         run: |
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/fixture.apk"
-          ./gradlew clean --no-daemon
           ./gradlew --stop
+          # Deleting outputs directly avoids configuring every Gradle project again.
+          rm -rf app/build app/.cxx ../../../node_modules/.pnpm/*/node_modules/*/android/{build,.cxx}
           df -h .
       - name: Enable KVM
         run: |
@@ -109,3 +143,9 @@ jobs:
         with:
           path: ~/.gradle/caches/build-cache-1
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+      - name: Seed compiled C++ from main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
