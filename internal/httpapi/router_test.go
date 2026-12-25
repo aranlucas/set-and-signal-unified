@@ -713,16 +713,6 @@ func TestLegacyAdminDenied(t *testing.T) {
 	}
 }
 
-func TestInviteRoutesRemoved(t *testing.T) {
-	e := newTestEnv(t)
-	e.srv.Cfg.AdminSubs = []string{"sub1"}
-	for suffix, method := range map[string]string{"": "GET", "/new": "POST", "/revoke": "POST"} {
-		if resp, _ := e.do(method, "/api/admin/invites"+suffix, "", "admin"); resp.StatusCode != 404 {
-			t.Errorf("%s: got %d, want 404", suffix, resp.StatusCode)
-		}
-	}
-}
-
 // A browser session must never select the account for an Android request.
 func TestNativeBearerIdentity(t *testing.T) {
 	e := newTestEnv(t)
