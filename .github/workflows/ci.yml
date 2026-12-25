@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
+  go:
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -33,7 +33,48 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
+
+      # setup-go keys its cache on go.sum alone and never updates an existing entry, so a build
+      # cache saved without vet's results made every run recompile the dependencies for vet.
+      - name: Restore Go modules and build outputs
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-checks-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: go-checks-${{ runner.os }}-
+
+      # Run in order: each step reuses the compilation cache of the one before.
+      - name: Go test (race)
+        run: go test -race ./...
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Go modernization fixes
+        run: go fix -diff ./...
+
+      - name: Save Go modules and build outputs
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-checks-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+
+  web-checks:
+    if: ${{ github.event.pull_request.draft != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm, Node.js, and dependencies
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -45,17 +86,6 @@ jobs:
       - name: Shared training contracts and policies
         run: pnpm check:shared
 
-      # Share Go's compilation cache sequentially and keep typed lint from
-      # competing with three Go compiler/analyzer trees on the hosted runner.
-      - name: Go test (race)
-        run: go test -race ./...
-
-      - name: Go vet
-        run: go vet ./...
-
-      - name: Go modernization fixes
-        run: go fix -diff ./...
-
       - name: Formatting and web lint
         run: pnpm format:check && pnpm --dir web lint:strict
 
@@ -65,8 +95,6 @@ jobs:
       - name: Check generated shared exercise catalogue
         run: git diff --exit-code -- packages/exercises/catalog.json
 
-      # Vite clears web/dist, which the Go checks read through go:embed.
-      # Wait for those checks to finish before replacing the embedded tree.
       - name: Web typecheck and build
         run: pnpm --dir web build
 
