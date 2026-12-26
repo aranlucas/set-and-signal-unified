@@ -44,7 +44,7 @@ Preconditions: Helpers, Launch and Doctor have passed in this shell.
    picture home 1440 900; picture home 390 844; stayed_quiet
    browser_session() { read_page 'async () => (await fetch("/api/me")).status'; }
    visit settings; equal "session before" "$(browser_session)" 200; press_button 'Sign out'; shows 'Sign out?'; press_button 'Sign out'; shows 'Sign in with Shared Auth'
-   equal "session after" "$(browser_session)" 401; act screenshot --filename=sign-out.png
+   equal "session after" "$(browser_session)" 401; capture sign-out
    ```
 
 4. Sign out everywhere. That also ends the session that curl holds for the same person.

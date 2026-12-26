@@ -46,7 +46,7 @@ Preconditions: Helpers, Launch and Doctor have passed in this shell.
 4. Go offline and save again. The page keeps the weight and says so; the server gets it after the connection is back.
 
    ```sh
-   act network-state-set offline; visit home/bodyweight; press_button '+5'; press_button Save; shows 'Offline · changes saved on this device'; act screenshot --filename=offline.png
+   act network-state-set offline; visit home/bodyweight; press_button '+5'; press_button Save; shows 'Offline · changes saved on this device'; capture offline
    weights_become '[180.5,182,181.5]'; act network-state-set online; weights_become '[180.5,182,186.5]'; shows 'Saved'
    ```
 

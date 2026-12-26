@@ -38,7 +38,7 @@ Preconditions: Helpers, Launch and Doctor have passed in this shell.
 3. Finish. The same sets show up in the history and over MCP.
 
    ```sh
-   press_button Finish; shows 'Workout complete!'; act screenshot --filename=complete.png
+   press_button Finish; shows 'Workout complete!'; capture complete
    visit history; act click "getByRole('button', { name: /Push Day.*2 sets/ })"; shows '55×7 · 50×9'; stayed_quiet
    mcp_call get_history '{}'; answer_is "history" '[.history[] | [.name, .vol, .entries[0].sets]]' '[["Push Day",835,["55×7","50×9"]]]'
    ```

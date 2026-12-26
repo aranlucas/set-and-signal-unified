@@ -83,13 +83,18 @@ In a new shell, paste the `RUN=… REPO=… EVIDENCE=…` line that Launch print
 ```sh
 list_ours() {
   local processes folders uid
-  uid=$(id -u) && processes=$(ps -axww -o pid=,ppid=,command=) && folders=$(lsof -a -u "$uid" -d cwd -Fpn 2> /dev/null) || return 1
+  uid=$(id -u) && processes=$(ps -ax -o pid=,ppid=) && folders=$(lsof -a -u "$uid" -d cwd -Fpn 2> /dev/null) || return 1
   printf '%s\n' "$processes" "== folders" "$folders" | (cd / && RUN=${RUN:?} ME=$$ LC_ALL=C awk '
     /^== folders$/ { folders = 1; next }
-    !folders { pid = $1; parent[pid] = $2; sub(/^ *[0-9]+ +[0-9]+ /, ""); command[pid] = $0; if (index($0, ENVIRON["RUN"] "/")) hit[pid] = 1; next }
-    /^p/ { pid = substr($0, 2); folder[pid] = 1 }
-    /^n/ && index(substr($0, 2) "/", ENVIRON["RUN"] "/") == 1 { hit[pid] = 1 }
-    END { me = ENVIRON["ME"]; if ((me in command) + (me in folder) < 2) exit 1; for (pid in hit) mine[pid] = command[pid] != command[me] || parent[pid] == 1 || ((me in hit) == 0 && command[parent[pid]] == command[me]); for (p = me; p > 1; p = parent[p]) mine[p] = 0; for (pid in mine) if (mine[pid] && pid in command && pid > 1) print pid }')
+    !folders { parent[$1]=$2; next }
+    /^p/ { pid=substr($0,2); folder[pid]=1 }
+    /^n/ && index(substr($0,2) "/", ENVIRON["RUN"] "/")==1 { mine[pid]=1 }
+    END {
+      me=ENVIRON["ME"]
+      if (!(me in parent) || !(me in folder)) exit 1
+      for (p=me; p>1; p=parent[p]) delete mine[p]
+      for (pid in mine) if (pid in parent && pid>1) print pid
+    }')
 }
 owned_run() {
   [ -n "$RUN" ] && [ -n "$REPO" ] && [ -d "$EVIDENCE" ] && [ "$RUN" = "$(cd "$RUN" && pwd -P)" ] &&
@@ -126,7 +131,7 @@ clean_up() {
 clean_up
 ```
 
-`list_ours` finds processes by the run folder's unique name, in their command or as their working folder, so this also works after a crash or Ctrl-C. Cleanup needs both process listings to succeed and include this shell. When ports were recorded, it also needs a successful, nonempty listener listing with none of those ports in use. If a check fails, keep the run and retry. Keep `$EVIDENCE`. The checkout must show only your own changes.
+`list_ours` selects processes working in the private run directory or its subdirectories, excluding this shell and its ancestors. Keep other shells outside that directory. A log viewer that only references a run file stays open. Cleanup needs both process listings to succeed and include this shell. When ports were recorded, it also needs a successful, nonempty listener listing with none of those ports in use. If a check fails, keep the run and retry. Keep `$EVIDENCE`. The checkout must show only your own changes.
 
 ## Report
 

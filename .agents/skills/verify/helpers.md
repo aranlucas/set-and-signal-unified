@@ -55,7 +55,7 @@ launch() {
   serve_garmin > "$EVIDENCE/garmin.log" 2>&1 & pid=$!
   answers "$GARMIN/health" $pid
 }
-raw_browser() { (cd "${EVIDENCE:?}" && clean_env "$RUN/cli/node_modules/.bin/playwright-cli" -s="${RUN##*/}" "$@"); }
+raw_browser() { (cd "${RUN:?}" && clean_env "$RUN/cli/node_modules/.bin/playwright-cli" -s="${RUN##*/}" "$@"); }
 raw_mcp() { clean_env "$RUN/cli/node_modules/.bin/mcp-inspector" --cli "$SERVER/mcp" --stored-auth-only --format json -q "$@"; }
 add_person() { local id; id=$(printf %s "$1" | shasum | cut -c1-20) && sqlite3 -cmd '.timeout 5000' "$RUN/data/opengym.db" "INSERT OR IGNORE INTO users(id,name,created) VALUES('$id','Vera Example',datetime('now')); INSERT OR IGNORE INTO oidc_identities(provider,subject,user_id,created) VALUES('shared','$1','$id',datetime('now'));"; }
 raw_sign_in() {
@@ -80,7 +80,12 @@ visit() { act goto "$URL/#/$1"; }
 open_app() { act goto "$URL/api/health" && act localstorage-clear && act cookie-set gymsid "$(awk '/gymsid/{print $7}' "$RUN/$WHO.jar")" --domain="$NAME.localhost" --httpOnly && visit "$1"; }
 press_button() { act click "getByRole('button', { name: '$1', exact: true })"; }
 shows() { act run-code "async page => { await page.getByText('$1', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 }); }" && echo "ok page shows: $1"; }
-picture() { act resize $2 $3 && act screenshot --filename="$1-$2.png" && equal "page width at $2" "$(read_page '() => document.documentElement.scrollWidth')" $2; }
+capture() { checked && act screenshot --filename="$1.png" && cp "${RUN:?}/$1.png" "${EVIDENCE:?}/$1.png"; }
+picture() {
+  act resize "$2" "$3" && capture "$1-$2" &&
+    equal "viewport at $2" "$(read_page '() => [innerWidth, innerHeight].join("x")')" "${2}x${3}" &&
+    equal "horizontal overflow at $2" "$(read_page '() => document.documentElement.scrollWidth > document.documentElement.clientWidth')" false
+}
 stayed_quiet() {
   local seen pictures=https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@; checked || return 1; seen=$(raw_browser --raw requests --static | grep -oE '(https?|wss?)://[^ ]+')
   [ -n "$seen" ] || { echo "FAILED: no requests recorded"; return 1; }
