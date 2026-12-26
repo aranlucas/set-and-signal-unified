@@ -81,10 +81,12 @@ open_app() { act goto "$URL/api/health" && act localstorage-clear && act cookie-
 press_button() { act click "getByRole('button', { name: '$1', exact: true })"; }
 shows() { act run-code "async page => { await page.getByText('$1', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15000 }); }" && echo "ok page shows: $1"; }
 capture() { checked && act screenshot --filename="$1.png" && cp "${RUN:?}/$1.png" "${EVIDENCE:?}/$1.png"; }
+SIDEWAYS='() => { const w = document.documentElement.clientWidth; scrollTo(10000, 0); const moved = Math.max(scrollX, document.scrollingElement.scrollLeft); scrollTo(0, 0); const clipped = [...document.body.querySelectorAll("*")].filter(e => { const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === "hidden" || (r.left >= -1 && r.right <= w + 1)) return false; for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== "visible") return false; return true; }).length; return `scrolled ${moved}px, ${clipped} clipped`; }'
 picture() {
   act resize "$2" "$3" && capture "$1-$2" &&
     equal "viewport at $2" "$(read_page '() => [innerWidth, innerHeight].join("x")')" "${2}x${3}" &&
-    equal "horizontal overflow at $2" "$(read_page '() => document.documentElement.scrollWidth > document.documentElement.clientWidth')" false
+    equal "horizontal overflow at $2" "$(read_page '() => document.documentElement.scrollWidth > document.documentElement.clientWidth')" false &&
+    equal "sideways scrolling and clipping at $2" "$(read_page "$SIDEWAYS")" "scrolled 0px, 0 clipped"
 }
 stayed_quiet() {
   local seen pictures=https://cdn.jsdelivr.net/gh/hasaneyldrm/exercises-dataset@; checked || return 1; seen=$(raw_browser --raw requests --static | grep -oE '(https?|wss?)://[^ ]+')
