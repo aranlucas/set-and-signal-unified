@@ -26,7 +26,9 @@ import (
 
 // localAuth answers for the shared Auth service. Web sign-in uses a fixed
 // address, so RoundTrip redirects it here; the Garmin connection and the Garmin
-// Worker use GARMIN_AUTH_ISSUER, where the same handler listens.
+// Worker use GARMIN_AUTH_ISSUER, where the same handler listens. Each web sign-in
+// also saves an MCP token for that person as DATA_DIR/<subject>.token, and
+// /garmin-token?sub= answers with a token for the Garmin Worker.
 type localAuth struct {
 	key  *rsa.PrivateKey
 	cfg  config.Config
@@ -54,6 +56,13 @@ func (a localAuth) tokens(r *http.Request) (map[string]string, error) {
 		return map[string]string{"access_token": access, "refresh_token": "local", "token_type": "Bearer"}, err
 	}
 	sum := sha256.Sum256([]byte("nonce:" + r.FormValue("code_verifier")))
+	token, err := a.sign(oauth.Issuer, a.cfg.PublicURL+"/mcp", subject, jwt.MapClaims{"scope": oauth.ScopeRead})
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(a.cfg.DataDir, filepath.Base(subject)+".token"), []byte(token), 0o600); err != nil {
+		return nil, err
+	}
 	id, err := a.sign(oauth.Issuer, a.cfg.SharedClientID, subject, jwt.MapClaims{"nonce": hex.EncodeToString(sum[:])})
 	return map[string]string{"access_token": subject, "id_token": id}, err
 }
@@ -66,7 +75,7 @@ func (a localAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/oauth2/register":
 		body = map[string]string{"client_id": "local"}
 	case "/oauth2/authorize":
-		query := url.Values{"code": {"garmin-alice"}, "state": {r.FormValue("state")}}
+		query := url.Values{"code": {"garmin-watch"}, "state": {r.FormValue("state")}}
 		http.Redirect(w, r, r.FormValue("redirect_uri")+"?"+query.Encode(), http.StatusFound)
 		return
 	case "/oauth2/token":
@@ -76,6 +85,13 @@ func (a localAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body = tokens
+	case "/garmin-token":
+		token, err := a.garminToken(r.FormValue("sub"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		body = token
 	case "/oauth2/userinfo":
 		body = map[string]string{"sub": strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")}
 	}
@@ -118,21 +134,7 @@ func TestVerifyServe(t *testing.T) {
 	go func() { _ = server.Serve(listener) }()
 	defer func() { _ = server.Close() }()
 
-	save := func(name, token string, err error) {
-		if err == nil {
-			err = os.WriteFile(filepath.Join(cfg.DataDir, name+".token"), []byte(token), 0o600)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, subject := range []string{"alice", "bob"} {
-		token, err := auth.sign(oauth.Issuer, cfg.PublicURL+"/mcp", subject, jwt.MapClaims{"scope": oauth.ScopeRead})
-		save(subject, token, err)
-	}
-	token, err := auth.garminToken("garmin-alice")
-	save("garmin", token, err)
-
+	listenHost = "127.0.0.1"
 	if err := run(); err != nil {
 		t.Fatal(err)
 	}

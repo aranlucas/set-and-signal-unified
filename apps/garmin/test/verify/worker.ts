@@ -1,5 +1,7 @@
 // The real Worker with its two external services stubbed: Garmin's API and Auth's token broker.
-import { WorkerEntrypoint } from "cloudflare:workers";
+// Event callbacks and file downloads leave for real, to outside.ts.
+import { env, WorkerEntrypoint } from "cloudflare:workers";
+import { z } from "zod";
 import worker from "../../src/index";
 
 export { GarminUserData } from "../../src/index";
@@ -7,6 +9,8 @@ export { GarminUserData } from "../../src/index";
 export default worker;
 
 const realFetch = globalThis.fetch;
+
+const { VERIFY_OUTSIDE } = z.object({ VERIFY_OUTSIDE: z.url() }).parse(env);
 
 async function garminApi(request: Request): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -24,16 +28,33 @@ async function garminApi(request: Request): Promise<Response> {
     return Response.json({ error: `verify stub: no fixture for ${pathname}` }, { status: 502 });
   }
 
-  // oxlint-disable-next-line no-console -- The skill counts these lines to prove a write was sent once.
-  console.warn(`GARMIN WRITE ${pathname}`);
+  const body = await request.json<object>();
+  // oxlint-disable-next-line no-console -- The skill reads these lines: what was sent, and how often.
+  console.warn(`GARMIN WRITE ${pathname} ${JSON.stringify(body)}`);
 
-  return Response.json({ ...(await request.json<object>()), ...ids });
+  return Response.json({ ...body, ...ids });
+}
+
+function outsideUrl(url: URL) {
+  if (url.hostname === "receiver.example.com") {
+    return `${VERIFY_OUTSIDE}/receiver${url.pathname}`;
+  }
+
+  return url.pathname === "/wellness-api/rest/activityFile"
+    ? `${VERIFY_OUTSIDE}/file${url.search}`
+    : null;
 }
 
 globalThis.fetch = (input, init) => {
   const request = new Request(input, init);
+  const url = new URL(request.url);
+  const leaves = outsideUrl(url);
 
-  return new URL(request.url).hostname === "127.0.0.1" ? realFetch(request) : garminApi(request);
+  if (leaves) {
+    return realFetch(new Request(leaves, request));
+  }
+
+  return url.hostname === "127.0.0.1" ? realFetch(request) : garminApi(request);
 };
 
 export class GarminTokens extends WorkerEntrypoint {
