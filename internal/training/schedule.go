@@ -147,7 +147,7 @@ func NormalizeDaySession(session MCPDaySession) (MCPDaySession, error) {
 			}
 		}
 	}
-	if err := validation.Validator.Struct(session); err != nil {
+	if err := validation.Struct(session); err != nil {
 		return MCPDaySession{}, err
 	}
 	return session, nil

@@ -23,7 +23,7 @@ func TestInvalidRequestsLeaveStateUnchanged(t *testing.T) {
 		{"empty trimmed exercise id", "/api/routine", `{"routine":{"name":"Push","ex":[{"id":"   "}]}}`, "id"},
 		{"batch is atomic", "/api/routines", `{"replace":true,"routines":[{"name":"Valid"},{"name":"Invalid","ex":[{"id":"bench","weight":-1}]}]}`, "weight"},
 		{"duplicate ids", "/api/routines", `{"routines":[{"name":"Push"},{"name":"Push"}]}`, "duplicate"},
-		{"empty batch", "/api/routines", `{"routines":[]}`, "min"},
+		{"empty batch", "/api/routines", `{"routines":[]}`, "routines must contain at least 1 item"},
 		{"session time", "/api/week", `{"week":{"1":[{"routineId":"existing","start":"25:00"}]}}`, "start"},
 		{"missing day sessions", "/api/dayplan", `{"iso":"2026-09-01","plan":{}}`, "sessions"},
 		{"invalid calendar date", "/api/dayplan", `{"iso":"2026-02-30","plan":{"rest":true}}`, "iso"},

@@ -65,7 +65,7 @@ func nonceHash(nonce string) string {
 func New(st *store.Store, secret []byte, issuer, resource, publicURL string) (*Service, error) {
 	for _, endpoint := range []string{issuer, resource, publicURL} {
 		u, err := url.Parse(endpoint)
-		if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"))) {
+		if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && !(u.Scheme == "http" && thisMachine(u.Hostname()))) {
 			return nil, errors.New("invalid Garmin integration URL")
 		}
 	}
@@ -79,6 +79,12 @@ func New(st *store.Store, secret []byte, issuer, resource, publicURL string) (*S
 		return nil, err
 	}
 	return &Service{st: st, box: box, issuer: strings.TrimRight(issuer, "/"), resource: resource, callback: strings.TrimRight(publicURL, "/") + "/api/garmin/callback", client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+}
+
+// thisMachine reports whether plain HTTP to host never leaves the machine. Names under
+// localhost are loopback by RFC 6761; portless uses them in development.
+func thisMachine(host string) bool {
+	return host == "127.0.0.1" || host == "localhost" || strings.HasSuffix(host, ".localhost")
 }
 
 func (s *Service) lock(key string) func() {

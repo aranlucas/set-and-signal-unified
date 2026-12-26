@@ -99,7 +99,7 @@ export default function Home() {
         <div>
           <h1>{t("dashboard.headline", "A little stronger. Every session.")}</h1>
           <p>
-            {user
+            {user?.name
               ? t(
                   "dashboard.welcomeName",
                   "Welcome back, {{name}}. Let's make your next session count.",

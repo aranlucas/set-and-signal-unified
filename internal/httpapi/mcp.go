@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -518,7 +519,24 @@ func (s *Server) buildMCPServer() *mcp.Server {
 }
 
 func (s *Server) mcpHandler() http.Handler {
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcpServer() }, &mcp.StreamableHTTPOptions{Stateless: true})
+	public, err := url.Parse(s.Cfg.PublicURL)
+	dev := err == nil && public.User == nil && (public.Scheme == "http" || public.Scheme == "https") && strings.HasSuffix(public.Hostname(), ".localhost")
+	stream := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s.mcpServer() }, &mcp.StreamableHTTPOptions{
+		Stateless:                  true,
+		DisableLocalhostProtection: dev,
+	})
+	var handler http.Handler = stream
+	if dev {
+		// Portless uses the public authority or its api. sibling. Match the port
+		// too, so another development server cannot use this exception.
+		handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !strings.EqualFold(r.Host, public.Host) && !strings.EqualFold(r.Host, "api."+public.Host) {
+				http.Error(w, "invalid Host header", http.StatusForbidden)
+				return
+			}
+			stream.ServeHTTP(w, r)
+		})
+	}
 	metaURL := ""
 	if s.OAuth != nil {
 		metaURL = s.OAuth.ResourceMetadataURL()

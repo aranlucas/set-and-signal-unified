@@ -21,7 +21,7 @@ type typedPreparedProgram struct {
 }
 
 func prepareTypedProgram(routines []training.MCPRoutineInput, week training.WeekSchedule) (typedPreparedProgram, error) {
-	if err := validation.Validator.Var(routines, "required,min=1,max=21"); err != nil {
+	if err := validation.Var("routines", routines, "required,min=1,max=21"); err != nil {
 		return typedPreparedProgram{}, err
 	}
 	prepared := typedPreparedProgram{routines: make([]training.MCPRoutine, 0, len(routines)), hasWeek: week != nil}
@@ -60,7 +60,7 @@ func normalizeRoutine(input training.MCPRoutineInput) (training.MCPRoutine, erro
 	for i := range input.Ex {
 		input.Ex[i].ID = strings.TrimSpace(input.Ex[i].ID)
 	}
-	if err := validation.Validator.Struct(input); err != nil {
+	if err := validation.Struct(input); err != nil {
 		return training.MCPRoutine{}, err
 	}
 	routine := training.MCPRoutine{ID: id, Name: input.Name, Emoji: inputString(input.Emoji), Prog: input.Prog, Ex: input.Ex}
@@ -83,7 +83,7 @@ func normalizeRoutine(input training.MCPRoutineInput) (training.MCPRoutine, erro
 }
 
 func normalizeWeek(week training.WeekSchedule) (training.WeekSchedule, error) {
-	if err := validation.Validator.Var(week, "dive,keys,oneof=0 1 2 3 4 5 6,endkeys"); err != nil {
+	if err := validation.Var("week", week, "dive,keys,oneof=0 1 2 3 4 5 6,endkeys"); err != nil {
 		return nil, err
 	}
 	if week == nil {

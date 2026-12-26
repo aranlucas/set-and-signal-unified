@@ -125,6 +125,22 @@ func (f *fixture) connect(t *testing.T) {
 
 // Someone who starts a connection and gets another person to approve it must
 // not link that person's Garmin account to their own.
+func TestPlainHTTPIsForThisMachineOnly(t *testing.T) {
+	for address, allowed := range map[string]bool{
+		"https://garmin.example":           true,
+		"http://127.0.0.1:8797":            true,
+		"http://garmin.app.localhost:1355": true,
+		"http://garmin.example":            false,
+		"http://localhost.example":         false,
+		"http://notlocalhost":              false,
+	} {
+		_, err := New(nil, []byte("secret"), address, address, address)
+		if (err == nil) != allowed {
+			t.Errorf("%s: %v", address, err)
+		}
+	}
+}
+
 func TestCallbackFromAnotherBrowserLinksNothing(t *testing.T) {
 	f := newFixture(t)
 	for name, callback := range map[string]struct{ nonce, session string }{

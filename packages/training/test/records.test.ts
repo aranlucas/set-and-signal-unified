@@ -50,6 +50,34 @@ describe("shared training", () => {
     });
     expect(prepared.workout.segments[0].steps.at(-1)?.intensity).toBe("ACTIVE");
   });
+  it("leaves the weight out of a lift that has none", () => {
+    const { steps } = garminStrengthWorkout({
+      name: "A",
+      unit: "lb",
+      restSeconds: 0,
+      exercises: [
+        { id: "0043", name: "Squat", sets: 1, reps: 5, weight: 0 },
+        { id: "0025", name: "Bench press", sets: 1, reps: 5, weight: 45 },
+      ],
+    }).workout.segments[0];
+
+    expect(steps[0]).toEqual({
+      type: "WorkoutStep",
+      stepOrder: 1,
+      intensity: "ACTIVE",
+      durationType: "REPS",
+      durationValue: 5,
+      targetType: "OPEN",
+      description: "Squat · set 1/1",
+      exerciseCategory: "SQUAT",
+      exerciseName: "BARBELL_BACK_SQUAT",
+    });
+    expect(steps[1]).toMatchObject({
+      description: "Bench press · 45 lb · set 1/1",
+      weightValue: 20.41165665,
+      weightDisplayUnit: "POUND",
+    });
+  });
   it("reports unsupported exercise labels and rejects overly long sessions", () => {
     const plan = {
       name: "Custom",

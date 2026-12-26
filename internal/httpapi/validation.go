@@ -10,7 +10,7 @@ func readValidatedJSON[T any](w http.ResponseWriter, r *http.Request, dst *T) bo
 	if !readJSON(w, r, dst) {
 		return false
 	}
-	if err := validation.Validator.Struct(dst); err != nil {
+	if err := validation.Struct(dst); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return false
 	}
