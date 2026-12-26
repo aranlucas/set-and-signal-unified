@@ -31,12 +31,12 @@ async function homeOf(name: string) {
   );
 }
 
-it("greets a person by first name", async () => {
-  expect(await homeOf("Ana Example")).toContain("Welcome back, Ana.");
+it.each(["Ana Example", "  Ana\tExample "])("greets %j by first name", async (name) => {
+  expect(await homeOf(name)).toContain("Welcome back, Ana.");
 });
 
-it("leaves the greeting out for a profile without a name", async () => {
-  const page = await homeOf("");
+it.each(["", "  \t "])("omits the greeting for a blank name %j", async (name) => {
+  const page = await homeOf(name);
   expect(page).not.toContain("Welcome back");
   expect(page).toContain("Consistency compounds.");
 });
