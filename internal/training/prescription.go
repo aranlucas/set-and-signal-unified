@@ -553,7 +553,7 @@ func LogExerciseSets(data *TrainingData, input MCPLogExerciseSetsInput, now time
 		}
 	}
 	if !replacedStored {
-		data.Workouts = append(data.Workouts, workout)
+		data.Workouts = insertByDate(data.Workouts, workout)
 	}
 	persistRoutineWorkingWeights(data, workout)
 	next := NextProgression(*data, cfg, routine)

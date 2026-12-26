@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 
@@ -200,6 +201,26 @@ func TestTrainingDataRepositoryPutWorkoutUpsertsTypedWorkout(t *testing.T) {
 	}
 }
 
+func TestPutWorkoutKeepsWorkoutsInDateOrder(t *testing.T) {
+	_, repo := openTrainingRepositoryTest(t)
+	for _, id := range []string{"2026-08-24", "2026-08-28", "2026-08-20", "2026-08-24-evening"} {
+		if _, err := repo.PutWorkout("u1", MCPWorkout{ID: id, D: id[:10], Entries: []MCPWorkoutEntry{}, PRs: []string{}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, err := repo.Load("u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, workout := range data.Workouts {
+		ids = append(ids, workout.ID)
+	}
+	if want := []string{"2026-08-20", "2026-08-24", "2026-08-24-evening", "2026-08-28"}; !slices.Equal(ids, want) {
+		t.Fatalf("order = %v, want %v", ids, want)
+	}
+}
+
 // The web state schema requires a weight on reps and timed sets and a set
 // count on targets; one stored record without them hides the whole profile.
 func TestPutWorkoutStoresSetsTheWebCanLoad(t *testing.T) {
@@ -266,5 +287,92 @@ func TestTrainingMutationPreservesCustomExerciseSnapshot(t *testing.T) {
 	snapshot := data.Workouts[0].Entries[0].MuscleSnapshot
 	if snapshot == nil || snapshot.N != "Cable Press" || snapshot.BP != "chest" || snapshot.MuscleWeights["triceps"] != 0.5 {
 		t.Fatalf("custom exercise snapshot changed: %#v", snapshot)
+	}
+}
+
+// Correcting the date moves only that workout. A retry must not reorder same-day sessions.
+func TestPutWorkoutCorrectsDateWithoutLosingHistory(t *testing.T) {
+	_, repo := openTrainingRepositoryTest(t)
+	save := func(id, date, name string) {
+		t.Helper()
+		if _, err := repo.PutWorkout("u1", MCPWorkout{ID: id, D: date, Name: name, Entries: []MCPWorkoutEntry{}, PRs: []string{}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("a", "2026-08-24", "Morning")
+	save("b", "2026-08-24", "Evening")
+	save("c", "2026-08-28", "Wrong date")
+	save("c", "2026-08-20", "Earlier")
+	save("a", "2026-08-24", "Updated")
+	data, err := repo.Load("u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, w := range data.Workouts {
+		got = append(got, w.ID+" "+w.D+" "+w.Name)
+	}
+	if !slices.Equal(got, []string{"c 2026-08-20 Earlier", "a 2026-08-24 Updated", "b 2026-08-24 Evening"}) {
+		t.Fatalf("saved workouts = %v", got)
+	}
+}
+
+// Older clients appended late sessions. A read must show chronological history
+// without rewriting storage, and the next save must keep same-day order.
+func TestPreviouslySavedOutOfOrderHistory(t *testing.T) {
+	st, repo := openTrainingRepositoryTest(t)
+	if err := st.WriteState("u1", jsontext.Value(`{"workouts":[
+   {"id":"latest","d":"2026-08-28","name":"Latest","entries":[],"prs":[],"progressionApplied":["1760"]},
+   {"id":"am","d":"2026-08-20","entries":[],"prs":[]},
+   {"id":"pm","d":"2026-08-20","entries":[],"prs":[]}
+ ],"future":{"id":9007199254740993}}`)); err != nil {
+		t.Fatal(err)
+	}
+	raw := func() jsontext.Value {
+		t.Helper()
+		state, err := st.ReadState("u1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+	check := func(workouts []MCPWorkout, want []string) {
+		t.Helper()
+		var ids []string
+		for _, w := range workouts {
+			ids = append(ids, w.ID)
+		}
+		if !slices.Equal(ids, want) {
+			t.Errorf("history = %v, want %v", ids, want)
+		}
+	}
+	before := raw()
+	data, err := repo.Load("u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(data.Workouts, []string{"am", "pm", "latest"})
+	if string(raw()) != string(before) {
+		t.Fatal("read rewrote stored state")
+	}
+	if _, err := repo.PutWorkout("u1", MCPWorkout{ID: "middle", D: "2026-08-24", Entries: []MCPWorkoutEntry{}, PRs: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Workouts []MCPWorkout   `json:"workouts"`
+		Future   jsontext.Value `json:"future"`
+	}
+	if err := json.Unmarshal(raw(), &saved); err != nil {
+		t.Fatal(err)
+	}
+	check(saved.Workouts, []string{"am", "pm", "middle", "latest"})
+	if string(saved.Future) != `{"id":9007199254740993}` {
+		t.Fatalf("unknown field = %s", saved.Future)
+	}
+
+	for _, w := range saved.Workouts {
+		if w.ID == "latest" && !slices.Equal(w.ProgressionApplied, []string{"1760"}) {
+			t.Fatalf("lost progression: %+v", w)
+		}
 	}
 }

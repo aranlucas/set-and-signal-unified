@@ -192,6 +192,29 @@ func TestValidateLoadedWorkingSetsRejectsZero(t *testing.T) {
 	}
 }
 
+func TestLateLogsForAnEarlierDayStayBehindNewerWorkouts(t *testing.T) {
+	log := func(data *TrainingData, date string, weight float64) MCPProgression {
+		_, next, err := LogExerciseSets(data, MCPLogExerciseSetsInput{
+			ExerciseID: "1760", D: new(date), RoutineID: new("apt-full-body"),
+			Sets: []MCPLogExerciseSet{{W: new(weight), R: 8}, {W: new(weight), R: 8}, {W: new(weight), R: 8}},
+		}, time.Date(2026, 8, 24, 18, 0, 0, 0, time.UTC))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return next
+	}
+	data := aptView()
+	log(&data, "2026-08-24", 155)
+	next := log(&data, "2026-08-20", 100)
+
+	if next.Weight == nil || *next.Weight != 160 || *data.Routines[0].Ex[0].Weight != 160 {
+		t.Errorf("an older workout changed the next weight: %#v", next)
+	}
+	if got := BuildHistory(data, HistoryQuery{}); got[0].D != "2026-08-24" || got[1].D != "2026-08-20" {
+		t.Errorf("history is not newest first: %s, %s", got[0].D, got[1].D)
+	}
+}
+
 func TestBuildHistoryIncludesLastWeightAndHit(t *testing.T) {
 	view := aptView(MCPWorkout{
 		ID: "w1", D: "2026-08-24", Name: "Apartment Full Body", Vol: 3720,

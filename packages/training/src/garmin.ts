@@ -84,10 +84,18 @@ export function garminStrengthWorkout(input: StrengthPlan) {
         durationType: "REPS",
         durationValue: exercise.reps,
         targetType: "OPEN",
-        description: `${exercise.name} · ${exercise.weight} ${plan.unit} · set ${set + 1}/${exercise.sets}`,
-        weightValue: convertLoad(exercise.weight, plan.unit, "kg"),
-        weightDisplayUnit: plan.unit === "lb" ? "POUND" : "KILOGRAM",
+        description: [
+          exercise.name,
+          ...(exercise.weight ? [`${exercise.weight} ${plan.unit}`] : []),
+          `set ${set + 1}/${exercise.sets}`,
+        ].join(" · "),
       };
+
+      // Callers pass 0 when a lift has no planned weight. The watch would show it as a target.
+      if (exercise.weight) {
+        step.weightValue = convertLoad(exercise.weight, plan.unit, "kg");
+        step.weightDisplayUnit = plan.unit === "lb" ? "POUND" : "KILOGRAM";
+      }
 
       if (mapping) {
         step.exerciseCategory = mapping.category;

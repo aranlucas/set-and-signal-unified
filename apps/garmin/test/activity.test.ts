@@ -82,7 +82,7 @@ async function connect(options: ConnectOptions = {}) {
 
     expect(requestUrl(input)).toBe(fileNotification(id).callbackURL);
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer private-access");
-    expect(init?.redirect).toBe("error");
+    expect(init?.redirect).toBe("manual");
 
     return Promise.resolve(options.fileResponse?.() ?? new Response(fit()));
   });

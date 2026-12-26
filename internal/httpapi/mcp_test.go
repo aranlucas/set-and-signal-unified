@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aranlucas/set-and-signal-unified/internal/config"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -586,6 +587,81 @@ func TestMCPBrowserCORS(t *testing.T) {
 		w := request(method)
 		if w.Code != 401 || w.Header().Get("WWW-Authenticate") == "" || !strings.Contains(w.Header().Get("Access-Control-Expose-Headers"), "WWW-Authenticate") {
 			t.Errorf("%s: expected exposed bearer challenge, got %d %v", method, w.Code, w.Header())
+		}
+	}
+}
+
+func (e *testEnv) mcpToolError(t *testing.T, tool string, arguments map[string]any) string {
+	t.Helper()
+	_, reply := e.rpc(t, "POST", "/mcp", map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": tool, "arguments": arguments},
+	}, map[string]string{"Authorization": "Bearer " + e.bearer})
+	result, _ := reply["result"].(map[string]any)
+	content, _ := result["content"].([]any)
+	if result["isError"] != true || len(content) != 1 {
+		t.Fatalf("%s accepted invalid input: %v", tool, reply)
+	}
+	return content[0].(map[string]any)["text"].(string)
+}
+
+// An assistant can only correct its call when the message names the field and the rule.
+func TestMCPValidationErrorsArePlain(t *testing.T) {
+	e := newTestEnv(t)
+	routines := func(ex map[string]any) []any {
+		return []any{map[string]any{"name": "Push", "ex": []any{ex}}}
+	}
+	for _, test := range []struct {
+		tool      string
+		arguments map[string]any
+		want      string
+	}{
+		{"log_bodyweight", map[string]any{"w": -5}, "w must be 20 or greater"},
+		{"log_bodyweight", map[string]any{"w": 80, "d": "20-12-2026"}, "d must be a date in YYYY-MM-DD format"},
+		{"preview_program", map[string]any{"routines": []any{}}, "routines must contain at least 1 item"},
+		{"preview_program", map[string]any{"routines": routines(map[string]any{"id": "0025", "sets": 99})}, "routine 0: ex[0].sets must be 12 or less"},
+		{"set_program", map[string]any{"routines": routines(map[string]any{"id": "0025"}), "week": map[string]any{"7": []any{}}}, "week[7] must be one of [0 1 2 3 4 5 6]"},
+		{"add_day_session", map[string]any{"iso": "2026-12-20", "routineId": "push", "start": "25:00"}, "start must be a time in HH:MM format"},
+	} {
+		// Only the test store adds this prefix: hosted servers keep training data in Convex.
+		if got := strings.TrimPrefix(e.mcpToolError(t, test.tool, test.arguments), "store: mutate state u1: "); got != test.want {
+			t.Errorf("%s %v = %q, want %q", test.tool, test.arguments, got, test.want)
+		}
+	}
+}
+
+// `pnpm dev` serves the API at a *.localhost name, over a loopback connection.
+// Any other name on a loopback connection may be a rebound DNS record.
+func TestMCPAnswersOnTheDevelopmentName(t *testing.T) {
+	for _, test := range []struct {
+		publicURL, host string
+		want            int
+	}{
+		{"https://set-and-signal.localhost", "api.set-and-signal.localhost", http.StatusOK},
+		{"http://verify.localhost:8123", "verify.localhost:8123", http.StatusOK},
+		{"http://verify.localhost:8123", "verify.localhost:9123", http.StatusForbidden},
+		{"http://verify.localhost:8123", "other.localhost:8123", http.StatusForbidden},
+		{"http://verify.localhost:8123", "verify.localhost.example:8123", http.StatusForbidden},
+		{"http://verify.localhost:8123", "attacker.example", http.StatusForbidden},
+		{testOrigin, "api.set-and-signal.localhost", http.StatusForbidden},
+		{testOrigin, "attacker.example", http.StatusForbidden},
+	} {
+		e := newTestEnvCfg(t, config.Config{Port: "0", Origin: test.publicURL, SessionDays: 90})
+		server := httptest.NewServer(Router(e.srv))
+		defer server.Close()
+		request, err := http.NewRequest("POST", server.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Host = test.host
+		request.Header = http.Header{"Authorization": {"Bearer " + e.bearer}, "Content-Type": {"application/json"}, "Accept": {"application/json, text/event-stream"}}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != test.want {
+			t.Errorf("Host %s = %d, want %d", test.host, response.StatusCode, test.want)
 		}
 	}
 }

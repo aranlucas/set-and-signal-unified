@@ -44,6 +44,7 @@ export default function Home() {
   const navigate = useNavigate();
   const state = useStore((store) => store.appState);
   const user = useStore((store) => store.user);
+  const firstName = user?.name.trim().split(/\s+/)[0];
   const today = todayISO();
   const todaySessions = sessionProgress(state, today);
   const routine = todaySessions.find((session) => !session.completed)?.routine ?? null;
@@ -99,11 +100,11 @@ export default function Home() {
         <div>
           <h1>{t("dashboard.headline", "A little stronger. Every session.")}</h1>
           <p>
-            {user
+            {firstName
               ? t(
                   "dashboard.welcomeName",
                   "Welcome back, {{name}}. Let's make your next session count.",
-                  { name: user.name.split(" ")[0] },
+                  { name: firstName },
                 )
               : t(
                   "dashboard.subtitle",

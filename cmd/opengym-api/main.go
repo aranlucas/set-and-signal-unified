@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -56,6 +57,10 @@ type app struct {
 // 500; Set & Signal requests use only a small, fixed set of header values.
 const maxHeaderValueCount = 100
 
+// listenHost is empty in every deployment: the server listens on all interfaces.
+// TestVerifyServe keeps its server on this machine.
+var listenHost string
+
 func run() error {
 	cfg := config.Load()
 	if cfg.ConvexURL == "" {
@@ -79,7 +84,7 @@ func run() error {
 	a.runBackground(ctx)
 
 	srv := &http.Server{
-		Addr:                ":" + cfg.Port,
+		Addr:                net.JoinHostPort(listenHost, cfg.Port),
 		Handler:             a.handler,
 		ReadHeaderTimeout:   10 * time.Second,
 		MaxHeaderValueCount: maxHeaderValueCount,
